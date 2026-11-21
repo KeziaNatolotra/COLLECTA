@@ -1,0 +1,350 @@
+.profile-modal-panel {
+  width: min(100%, 720px);
+  max-height: min(88vh, 760px);
+  overflow: auto;
+  padding: 0;
+  border: 1px solid rgb(226 232 240 / 85%);
+  border-radius: 18px;
+  color: #0f172a;
+  box-shadow: 0 24px 70px rgb(15 23 42 / 20%);
+}
+
+.profile-modal-panel .modal-header {
+  min-height: 54px;
+  padding: 12px 20px;
+  border-bottom: 1px solid #e8edf4;
+  background: #fff;
+}
+
+.profile-modal-panel .modal-header h2 {
+  margin: 0;
+  color: #172554;
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.profile-modal-content {
+  display: grid;
+  gap: 18px;
+  padding: 20px 24px 24px;
+}
+
+.profile-hero {
+  display: flex;
+  min-height: 150px;
+  align-items: center;
+  gap: 20px;
+  padding: 22px 24px;
+  border: 1px solid #edf1f6;
+  border-radius: 14px;
+  background-color: #fff;
+  background-image:
+    linear-gradient(#f5f7fa 1px, transparent 1px),
+    linear-gradient(90deg, #f5f7fa 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.profile-avatar {
+  display: grid;
+  width: 88px;
+  height: 88px;
+  flex: 0 0 88px;
+  place-items: center;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  color: #fff;
+  background: #0f766e;
+  box-shadow: 0 5px 16px rgb(15 23 42 / 16%);
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.profile-identity {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-identity h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #242a33;
+  font-size: clamp(22px, 3vw, 30px);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.profile-identity p {
+  margin: 5px 0 0;
+  overflow-wrap: anywhere;
+  color: #697586;
+  font-size: 14px;
+}
+
+.profile-verified {
+  flex: 0 0 auto;
+  color: #2583e8;
+}
+
+.profile-details-card {
+  overflow: hidden;
+  border: 1px solid #e8edf3;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.profile-details-card > h3 {
+  margin: 0;
+  padding: 14px 18px;
+  border-bottom: 1px solid #edf1f5;
+  color: #242a33;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.profile-details-list {
+  margin: 0;
+}
+
+.profile-detail-row {
+  display: grid;
+  grid-template-columns: minmax(145px, 38%) minmax(0, 1fr);
+  gap: 16px;
+  padding: 12px 18px;
+  border-bottom: 1px dashed #e2e8f0;
+}
+
+.profile-detail-row:last-child {
+  border-bottom: 0;
+}
+
+.profile-detail-row dt {
+  color: #697586;
+  font-size: 13px;
+}
+
+.profile-detail-row dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #242a33;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.profile-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #16835b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.profile-status > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22a06b;
+}
+
+.profile-status.is-inactive {
+  color: #b42318;
+}
+
+.profile-status.is-inactive > span {
+  background: #dc2626;
+}
+
+.profile-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 13px;
+  border-top: 1px solid #e8edf4;
+}
+
+.profile-modal-actions .user-modal-button,
+.profile-edit-actions .user-modal-button {
+  gap: 8px;
+  min-height: 44px;
+  border-radius: 12px;
+  text-decoration: none;
+}
+
+.profile-loading {
+  min-height: 130px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.profile-spinner {
+  width: 21px;
+  height: 21px;
+  border: 3px solid #dbeafe;
+  border-top-color: #2563eb;
+  border-radius: 50%;
+  animation: profile-spin 700ms linear infinite;
+}
+
+@keyframes profile-spin {
+  to { transform: rotate(360deg); }
+}
+
+.profile-edit-panel {
+  width: min(100%, 620px);
+}
+
+.profile-edit-content {
+  display: grid;
+  gap: 18px;
+  padding: 22px 24px 24px;
+}
+
+.profile-edit-description {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.profile-edit-note {
+  padding: 12px 14px;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  color: #1e40af;
+  background: #eff6ff;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.profile-edit-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+}
+
+.profile-edit-field {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  color: #23314b;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.profile-edit-field > span:first-child b {
+  color: #dc2626;
+}
+
+.profile-edit-field-full {
+  grid-column: 1 / -1;
+}
+
+.profile-edit-input-wrap {
+  display: flex;
+  min-width: 0;
+  height: 46px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 13px;
+  border: 1px solid #dce4ef;
+  border-radius: 12px;
+  color: #7c8aa0;
+  background: #fbfdff;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+
+.profile-edit-input-wrap:focus-within {
+  border-color: #60a5fa;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgb(59 130 246 / 11%);
+}
+
+.profile-edit-input-wrap input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: #172033;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.profile-edit-input-wrap input::placeholder {
+  color: #a0aabc;
+}
+
+.profile-edit-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 4px -24px -24px;
+  padding: 17px 24px;
+  border-top: 1px solid #e8edf4;
+  background: #f8fafc;
+}
+
+@media (max-width: 640px) {
+  .profile-modal-panel {
+    max-height: 90vh;
+    border-radius: 17px;
+  }
+
+  .profile-modal-panel .modal-header {
+    min-height: 54px;
+    padding: 11px 16px;
+  }
+
+  .profile-modal-content,
+  .profile-edit-content {
+    padding: 14px 16px 16px;
+  }
+
+  .profile-hero {
+    min-height: auto;
+    gap: 12px;
+    padding: 15px;
+  }
+
+  .profile-avatar {
+    width: 54px;
+    height: 54px;
+    flex-basis: 54px;
+    border-radius: 17px;
+    font-size: 19px;
+  }
+
+  .profile-edit-form {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-edit-field-full {
+    grid-column: auto;
+  }
+
+  .profile-modal-actions {
+    flex-wrap: wrap;
+  }
+
+  .profile-modal-actions .user-modal-button {
+    flex: 1 1 auto;
+  }
+
+  .profile-edit-actions {
+    margin: 4px -16px -16px;
+    padding: 14px 18px;
+  }
+}

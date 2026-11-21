@@ -1,0 +1,120 @@
+import NetInfo from '@react-native-community/netinfo';
+import { DeviceEventEmitter } from 'react-native';
+import { api, ApiError } from '@/api';
+import {
+  lireFile,
+  retirerOperation,
+  mettreAJourOperation,
+} from '@/offline/queue';
+import { ajouterHistoriqueSynchronise } from '@/offline/history';
+
+let synchronisationEnCours = false;
+
+export async function synchroniserOperations(): Promise<void> {
+  if (synchronisationEnCours) return;
+  synchronisationEnCours = true;
+
+  try {
+    const connexion = await NetInfo.fetch();
+    if (connexion.isConnected !== true) return;
+
+    const operations = await lireFile();
+
+    for (const operation of operations) {
+      const d = operation.donnees;
+
+      try {
+        if (operation.type === 'controle') {
+          // ---------- CONTRÔLE ----------
+          if (!d.client_operation_id || !d.qr_code || !d.statut || !d.effectue_at) {
+            await mettreAJourOperation(operation.id, { statut: 'erreur' });
+            continue;
+          }
+
+          await api('/api/controles', {
+            method: 'POST',
+            body: {
+              client_operation_id: d.client_operation_id,
+              qr_code: d.qr_code,
+              statut: d.statut === 'a_suivre' ? 'anomalie' : d.statut,
+              observation: d.observation ?? null,
+              effectue_at: d.effectue_at,
+            },
+          });
+
+          console.log('[SYNC] Contrôle accepté :', operation.id);
+          await ajouterHistoriqueSynchronise(operation);
+          await retirerOperation(operation.id);
+          DeviceEventEmitter.emit('COLLECTA:controles-synchronises');
+          DeviceEventEmitter.emit('COLLECTA:operations-synchronisees');
+        }
+
+        else if (operation.type === 'paiement') {
+          // ---------- PAIEMENT ----------
+          if (!d.client_operation_id || !d.obligation_id || !d.montant || !d.moyen || !d.effectue_at) {
+            await mettreAJourOperation(operation.id, { statut: 'erreur' });
+            continue;
+          }
+
+          await api('/api/paiements', {
+            method: 'POST',
+            body: {
+              client_operation_id: d.client_operation_id,
+              obligation_id: d.obligation_id,
+              montant: d.montant,
+              moyen: d.moyen,
+              operateur: d.operateur ?? null,
+              numero_telephone: d.numero_telephone ?? null,
+              effectue_at: d.effectue_at,
+            },
+          });
+
+          console.log('[SYNC] Paiement accepté :', operation.id);
+          await ajouterHistoriqueSynchronise(operation);
+          await retirerOperation(operation.id);
+          DeviceEventEmitter.emit('COLLECTA:paiements-synchronises');
+          DeviceEventEmitter.emit('COLLECTA:operations-synchronisees');
+        }
+
+        else {
+          // Type inconnu → on marque en erreur
+          await mettreAJourOperation(operation.id, { statut: 'erreur' });
+        }
+      } catch (e) {
+        await mettreAJourOperation(operation.id, {
+          statut: 'erreur',
+          tentatives: (operation.tentatives ?? 0) + 1,
+        });
+
+        const detail = e instanceof ApiError
+          ? `HTTP ${e.status} : ${e.message}`
+          : e instanceof Error ? e.message : String(e);
+
+        console.error(
+          '[COLLECTA] Échec de synchronisation',
+          operation.id,
+          detail
+        );
+
+        DeviceEventEmitter.emit('COLLECTA:erreur-synchronisation', {
+          operationId: operation.id,
+          message: detail,
+        });
+
+        if (e instanceof ApiError && [0, 401, 403].includes(e.status)) break;
+        if (e instanceof ApiError && e.status >= 400 && e.status < 500) continue;
+        break;
+      }
+    }
+  } finally {
+    synchronisationEnCours = false;
+  }
+}
+
+export function surveillerConnexion(): () => void {
+  return NetInfo.addEventListener((etat) => {
+    if (etat.isConnected === true) {
+      void synchroniserOperations();
+    }
+  });
+}

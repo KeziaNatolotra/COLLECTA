@@ -1,0 +1,429 @@
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { api } from '@/api';
+import { useCourant } from '@/courant';
+import { ajouterOperation } from '@/offline/queue';
+import NetInfo from '@react-native-community/netinfo';
+
+interface Obligation {
+  id: number;
+  date_echeance: string;
+  montant_du: string;
+  montant_paye: string;
+  statut: string;
+  taxe: { libelle: string };
+}
+
+interface Paiement {
+  id: number;
+  obligation_id: number;
+  statut: string;
+}
+
+interface Situation {
+  valide: boolean;
+  message?: string;
+  contribuable: { nom: string; prenom: string | null; reference: string };
+  obligations: Obligation[];
+  derniers_paiements: Paiement[];
+}
+
+const ar = (n: number) => `${n.toLocaleString('fr-FR')} Ar`;
+const jour = (s: string) => new Date(s).toLocaleDateString('fr-FR');
+
+function uuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+export default function PaiementScreen() {
+  const router = useRouter();
+  const { code } = useCourant();
+
+  const [data, setData] = useState<Situation | null>(null);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  // Modal de paiement
+  const [obligationChoisie, setObligationChoisie] = useState<Obligation | null>(null);
+  const [moyen, setMoyen] = useState<'espece' | 'mobile_money' | null>(null);
+  const [operateur, setOperateur] = useState<'mvola' | 'orange_money' | 'airtel_money' | null>(null);
+  const [numero, setNumero] = useState('');
+
+  const charger = useCallback(() => {
+    if (!code) {
+      setData(null);
+      return;
+    }
+    api<Situation>(`/api/qr-codes-verifier/${encodeURIComponent(code)}`)
+      .then((d) => {
+        setData(d);
+        setError('');
+      })
+      .catch((e) => setError(e?.message ?? 'Erreur.'));
+  }, [code]);
+
+  useFocusEffect(charger);
+
+  const fermerModal = () => {
+    setObligationChoisie(null);
+    setMoyen(null);
+    setOperateur(null);
+    setNumero('');
+  };
+
+  const confirmerPaiement = async () => {
+    if (!obligationChoisie || !moyen) return;
+
+    if (moyen === 'mobile_money') {
+      if (!operateur) {
+        setError('Choisissez un opérateur Mobile Money.');
+        return;
+      }
+      if (!numero || numero.replace(/\s/g, '').length < 9) {
+        setError('Saisissez le numéro Mobile Money du contribuable.');
+        return;
+      }
+    }
+
+    setBusy(true);
+    setError('');
+    setMessage('');
+
+    const reste = Number(obligationChoisie.montant_du) - Number(obligationChoisie.montant_paye);
+    const clientId = uuid();
+    const maintenant = new Date().toISOString();
+
+    try {
+      const connexion = await NetInfo.fetch();
+      const enLigne = connexion.isConnected === true;
+
+      if (enLigne) {
+        // Tentative en ligne
+        try {
+          await api('/api/paiements', {
+            method: 'POST',
+            body: {
+              obligation_id: obligationChoisie.id,
+              montant: reste,
+              moyen,
+              operateur: moyen === 'mobile_money' ? operateur : null,
+              numero_telephone: moyen === 'mobile_money' ? numero.replace(/\s/g, '') : null,
+              client_operation_id: clientId,
+            },
+          });
+          setMessage('Paiement enregistré avec succès.');
+          fermerModal();
+          charger();
+          return;
+        } catch (e: any) {
+          // Si échec réseau → on bascule en hors ligne
+          if (!(e?.status === 0 || e?.message?.includes('répond pas'))) {
+            throw e;
+          }
+        }
+      }
+
+      // Mode hors ligne (ou bascule)
+      await ajouterOperation({
+        id: clientId,
+        type: 'paiement',
+        donnees: {
+          client_operation_id: clientId,
+          obligation_id: obligationChoisie.id,
+          montant: reste,
+          moyen,
+          operateur: moyen === 'mobile_money' ? operateur : null,
+          numero_telephone: moyen === 'mobile_money' ? numero.replace(/\s/g, '') : null,
+          effectue_at: maintenant,
+        },
+        statut: 'en_attente',
+        tentatives: 0,
+      });
+
+      setMessage(
+        moyen === 'espece'
+          ? 'Paiement en espèces enregistré localement. Il sera synchronisé dès le retour d’internet.'
+          : 'Paiement Mobile Money enregistré localement. Il sera synchronisé dès le retour d’internet.'
+      );
+      fermerModal();
+    } catch (e: any) {
+      setError(e?.message ?? "Impossible d'enregistrer le paiement.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!code) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.title}>Aucun contribuable scanné</Text>
+        <Text style={styles.muted}>Scannez d’abord le QR Code du contribuable.</Text>
+        <Pressable style={styles.button} onPress={() => router.push('/scan')}>
+          <Text style={styles.buttonText}>📷 Scanner</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  if (error && !data) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.error}>❌ {error}</Text>
+      </View>
+    );
+  }
+
+  if (!data) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.muted}>Chargement...</Text>
+      </View>
+    );
+  }
+
+  if (!data.valide) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.error}>❌ {data.message ?? 'QR Code invalide.'}</Text>
+      </View>
+    );
+  }
+
+  const impayees = data.obligations.filter(
+    (o) => o.statut === 'a_payer' || o.statut === 'partiellement_paye' || o.statut === 'en_retard'
+  );
+
+  return (
+    <>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.title}>
+          {data.contribuable.nom} {data.contribuable.prenom ?? ''}
+        </Text>
+        <Text style={styles.muted}>{data.contribuable.reference}</Text>
+
+        {message !== '' && <Text style={styles.ok}>{message}</Text>}
+        {error !== '' && <Text style={styles.error}>{error}</Text>}
+
+        {impayees.length === 0 && (
+          <Text style={styles.muted}>Aucune obligation à payer. ✅</Text>
+        )}
+
+        {impayees.map((o) => {
+          const reste = Number(o.montant_du) - Number(o.montant_paye);
+          return (
+            <View key={o.id} style={styles.card}>
+              <Text style={styles.cardTitle}>{o.taxe?.libelle ?? 'Taxe'}</Text>
+              <Text>Échéance : {jour(o.date_echeance)}</Text>
+              <Text style={styles.bold}>Reste à payer : {ar(reste)}</Text>
+
+              <Pressable
+                style={styles.button}
+                onPress={() => {
+                  setObligationChoisie(o);
+                  setMoyen(null);
+                  setOperateur(null);
+                  setNumero('');
+                  setError('');
+                }}
+              >
+                <Text style={styles.buttonText}>Payer {ar(reste)}</Text>
+              </Pressable>
+            </View>
+          );
+        })}
+      </ScrollView>
+
+      {/* ========== MODAL DE PAIEMENT ========== */}
+      <Modal visible={!!obligationChoisie} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modal}>
+            <Text style={styles.modalTitle}>Mode de paiement</Text>
+
+            {obligationChoisie && (
+              <Text style={styles.muted}>
+                {obligationChoisie.taxe?.libelle} —{' '}
+                {ar(
+                  Number(obligationChoisie.montant_du) -
+                    Number(obligationChoisie.montant_paye)
+                )}
+              </Text>
+            )}
+
+            {/* Choix Espèces / Mobile Money */}
+            <View style={styles.row}>
+              <Pressable
+                style={[styles.choix, moyen === 'espece' && styles.choixActif]}
+                onPress={() => setMoyen('espece')}
+              >
+                <Text style={moyen === 'espece' ? styles.choixTexteActif : styles.choixTexte}>
+                  Espèces
+                </Text>
+              </Pressable>
+
+              <Pressable
+                style={[styles.choix, moyen === 'mobile_money' && styles.choixActif]}
+                onPress={() => setMoyen('mobile_money')}
+              >
+                <Text
+                  style={
+                    moyen === 'mobile_money' ? styles.choixTexteActif : styles.choixTexte
+                  }
+                >
+                  Mobile Money
+                </Text>
+              </Pressable>
+            </View>
+
+            {/* Détails Mobile Money */}
+            {moyen === 'mobile_money' && (
+              <>
+                <Text style={styles.label}>Opérateur</Text>
+                <View style={styles.row}>
+                  {(['mvola', 'orange_money', 'airtel_money'] as const).map((op) => (
+                    <Pressable
+                      key={op}
+                      style={[styles.choixPetit, operateur === op && styles.choixActif]}
+                      onPress={() => setOperateur(op)}
+                    >
+                      <Text
+                        style={
+                          operateur === op ? styles.choixTexteActif : styles.choixTexte
+                        }
+                      >
+                        {op === 'mvola'
+                          ? 'MVola'
+                          : op === 'orange_money'
+                          ? 'Orange'
+                          : 'Airtel'}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+
+                <Text style={styles.label}>Numéro du contribuable</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="034 xx xxx xx"
+                  keyboardType="phone-pad"
+                  value={numero}
+                  onChangeText={setNumero}
+                />
+              </>
+            )}
+
+            {error !== '' && <Text style={styles.error}>{error}</Text>}
+
+            <View style={styles.row}>
+              <Pressable style={styles.btnAnnuler} onPress={fermerModal} disabled={busy}>
+                <Text style={styles.btnAnnulerTexte}>Annuler</Text>
+              </Pressable>
+
+              <Pressable
+                style={[styles.btnConfirmer, (!moyen || busy) && styles.disabled]}
+                onPress={confirmerPaiement}
+                disabled={!moyen || busy}
+              >
+                <Text style={styles.buttonText}>
+                  {busy ? 'Enregistrement...' : 'Confirmer'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 10 },
+  content: { padding: 16, gap: 10, maxWidth: 480, width: '100%', alignSelf: 'center' },
+  title: { fontSize: 18, fontWeight: '700' },
+  muted: { color: '#6B7A72', textAlign: 'center' },
+  card: { backgroundColor: '#fff', borderRadius: 8, padding: 12, gap: 4 },
+  cardTitle: { fontWeight: '700' },
+  bold: { fontWeight: '700' },
+  button: {
+    backgroundColor: '#0D3B36',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  buttonText: { color: '#fff', fontWeight: '600' },
+  disabled: { opacity: 0.5 },
+  ok: { color: '#2F6E48', fontWeight: '600' },
+  error: { color: '#c0392b', textAlign: 'center' },
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'flex-end',
+  },
+  modal: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    padding: 20,
+    gap: 12,
+  },
+  modalTitle: { fontSize: 18, fontWeight: '700', textAlign: 'center' },
+  row: { flexDirection: 'row', gap: 8 },
+  choix: {
+    flex: 1,
+    padding: 14,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+  },
+  choixPetit: {
+    flex: 1,
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+  },
+  choixActif: { backgroundColor: '#0D3B36', borderColor: '#0D3B36' },
+  choixTexte: { fontWeight: '600', color: '#334155' },
+  choixTexteActif: { fontWeight: '600', color: '#fff' },
+  label: { fontWeight: '600', marginTop: 4 },
+  input: {
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+  },
+  btnAnnuler: {
+    flex: 1,
+    padding: 14,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+  },
+  btnAnnulerTexte: { fontWeight: '600', color: '#64748B' },
+  btnConfirmer: {
+    flex: 1,
+    backgroundColor: '#0D3B36',
+    padding: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+});

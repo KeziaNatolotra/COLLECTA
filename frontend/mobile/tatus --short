@@ -1,0 +1,46 @@
+warning: in the working copy of 'src/app/_layout.tsx', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/src/app/_layout.tsx b/src/app/_layout.tsx[m
+[1mindex b3fd50c..585ad2f 100644[m
+[1m--- a/src/app/_layout.tsx[m
+[1m+++ b/src/app/_layout.tsx[m
+[36m@@ -1,18 +1,31 @@[m
+[31m-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';[m
+[31m-import * as SplashScreen from 'expo-splash-screen';[m
+[32m+[m[32mimport { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';[m
+ import { useColorScheme } from 'react-native';[m
+[32m+[m[32mimport { useEffect } from 'react';[m
+ [m
+[31m-import { AnimatedSplashOverlay } from '@/components/animated-icon';[m
+[31m-import AppTabs from '@/components/app-tabs';[m
+[32m+[m[32mimport { AuthProvider } from '@/auth';[m
+[32m+[m[32mimport { CourantProvider } from '@/courant';[m
+[32m+[m[32mimport { synchroniserOperations, surveillerConnexion } from '@/offline/sync';[m
+ [m
+[31m-SplashScreen.preventAutoHideAsync();[m
+[31m-[m
+[31m-export default function TabLayout() {[m
+[32m+[m[32mexport default function RootLayout() {[m
+   const colorScheme = useColorScheme();[m
+[32m+[m
+[32m+[m[32m  useEffect(() => {[m
+[32m+[m[32m    void synchroniserOperations();[m
+[32m+[m[32m    const arreter = surveillerConnexion();[m
+[32m+[m[32m    return arreter;[m
+[32m+[m[32m  }, []);[m
+[32m+[m
+   return ([m
+     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>[m
+[31m-      <AnimatedSplashOverlay />[m
+[31m-      <AppTabs />[m
+[32m+[m[32m      <AuthProvider>[m
+[32m+[m[32m        <CourantProvider>[m
+[32m+[m[32m          <Stack>[m
+[32m+[m[32m            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />[m
+[32m+[m[32m            <Stack.Screen name="login" options={{ headerShown: false }} />[m
+[32m+[m[32m            <Stack.Screen name="fiche" options={{ title: 'Situation du contribuable' }} />[m
+[32m+[m[32m          </Stack>[m
+[32m+[m[32m        </CourantProvider>[m
+[32m+[m[32m      </AuthProvider>[m
+     </ThemeProvider>[m
+   );[m
+ }[m

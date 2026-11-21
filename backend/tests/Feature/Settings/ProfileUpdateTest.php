@@ -1,85 +1,52 @@
 <?php
 
+use App\Models\Role;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
-test('profile page is displayed', function () {
-    $user = User::factory()->create();
+function grantProfilePermission(User $user, string $permission): void
+{
+    $role = Role::firstOrCreate(
+        ['nom' => $user->role],
+        ['description' => 'Rôle de test', 'is_active' => true]
+    );
 
-    $response = $this
-        ->actingAs($user)
-        ->get('/settings/profile');
+    DB::table('permissions')->updateOrInsert(
+        ['nom' => $permission],
+        ['description' => 'Permission de test', 'is_active' => true, 'updated_at' => now(), 'created_at' => now()]
+    );
 
-    $response->assertOk();
+    $permissionId = DB::table('permissions')->where('nom', $permission)->value('id');
+
+    DB::table('role_permissions')->updateOrInsert(
+        ['role_id' => $role->id, 'permission_id' => $permissionId],
+        ['updated_at' => now(), 'created_at' => now()]
+    );
+}
+
+test('authorized users can read their API profile', function () {
+    $user = User::factory()->create(['role' => 'responsable_commune']);
+    grantProfilePermission($user, 'profile.view');
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson('/api/profile')
+        ->assertOk()
+        ->assertJsonPath('user.id', $user->id);
 });
 
-test('profile information can be updated', function () {
-    $user = User::factory()->create();
+test('authorized users can update their profile information', function () {
+    $user = User::factory()->create(['role' => 'responsable_commune']);
+    grantProfilePermission($user, 'profile.edit');
 
-    $response = $this
-        ->actingAs($user)
-        ->patch('/settings/profile', [
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
-
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect('/settings/profile');
-
-    $user->refresh();
-
-    expect($user->name)->toBe('Test User');
-    expect($user->email)->toBe('test@example.com');
-    expect($user->email_verified_at)->toBeNull();
-});
-
-test('email verification status is unchanged when the email address is unchanged', function () {
-    $user = User::factory()->create();
-
-    $response = $this
-        ->actingAs($user)
-        ->patch('/settings/profile', [
-            'name' => 'Test User',
+    $this->actingAs($user, 'sanctum')
+        ->putJson('/api/profile', [
+            'nom' => 'Nouveau nom',
+            'prenom' => 'Nouveau prénom',
             'email' => $user->email,
-        ]);
+        ])
+        ->assertOk()
+        ->assertJsonPath('user.nom', 'Nouveau nom');
 
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect('/settings/profile');
-
-    expect($user->refresh()->email_verified_at)->not->toBeNull();
-});
-
-test('user can delete their account', function () {
-    $user = User::factory()->create();
-
-    $response = $this
-        ->actingAs($user)
-        ->delete('/settings/profile', [
-            'password' => 'password',
-        ]);
-
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect('/');
-
-    $this->assertGuest();
-    expect($user->fresh())->toBeNull();
-});
-
-test('correct password must be provided to delete account', function () {
-    $user = User::factory()->create();
-
-    $response = $this
-        ->actingAs($user)
-        ->from('/settings/profile')
-        ->delete('/settings/profile', [
-            'password' => 'wrong-password',
-        ]);
-
-    $response
-        ->assertSessionHasErrors('password')
-        ->assertRedirect('/settings/profile');
-
-    expect($user->fresh())->not->toBeNull();
+    expect($user->fresh()->nom)->toBe('Nouveau nom');
+    expect($user->fresh()->email)->toBe($user->email);
 });

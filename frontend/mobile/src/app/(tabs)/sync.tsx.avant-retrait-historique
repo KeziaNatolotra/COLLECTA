@@ -1,0 +1,279 @@
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { synchroniserOperations } from '@/offline/sync';
+import {
+  lireFile,
+  OperationHorsLigne,
+} from '@/offline/queue';
+import {
+  lireHistoriqueSynchronise,
+  OperationSynchronisee,
+} from '@/offline/history';
+
+export default function SyncScreen() {
+  const [operations, setOperations] = useState<OperationHorsLigne[]>([]);
+  const [historique, setHistorique] = useState<OperationSynchronisee[]>([]);
+  const [chargement, setChargement] = useState(true);
+  const [erreur, setErreur] = useState('');
+
+  const charger = useCallback(async () => {
+    setChargement(true);
+    setErreur('');
+
+    try {
+      const [file, anciennesOperations] = await Promise.all([
+        lireFile(),
+        lireHistoriqueSynchronise(),
+      ]);
+
+      setOperations(file);
+      setHistorique(anciennesOperations);
+    } catch (e) {
+      setErreur(
+        e instanceof Error
+          ? e.message
+          : 'Impossible de lire les opérations locales.'
+      );
+    } finally {
+      setChargement(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void charger();
+    }, [charger])
+  );
+
+  const actualiser = async () => {
+    setChargement(true);
+    try {
+      await synchroniserOperations();
+    } finally {
+      await charger();
+    }
+  };
+
+  const afficherDate = (date: string) => {
+    const valeur = new Date(date);
+    return Number.isNaN(valeur.getTime())
+      ? date
+      : valeur.toLocaleString('fr-FR');
+  };
+
+  const afficherType = (type: 'controle' | 'paiement') =>
+    type === 'controle' ? 'Contrôle' : 'Paiement';
+
+  return (
+    <ScrollView contentContainerStyle={styles.container}>
+      <Text style={styles.title}>Synchronisation</Text>
+
+      <Text style={styles.count}>
+        {operations.length} opération(s) en attente
+      </Text>
+
+      <Text style={styles.muted}>
+        Les opérations enregistrées hors ligne apparaissent ici jusqu'à leur
+        synchronisation avec le serveur.
+      </Text>
+
+      <View style={styles.refresh}>
+        <Text
+          onPress={actualiser}
+          style={styles.refreshText}
+        >
+          Actualiser
+        </Text>
+      </View>
+
+      {chargement && <ActivityIndicator size="large" />}
+
+      {!!erreur && <Text style={styles.error}>{erreur}</Text>}
+
+      {!chargement && !erreur && operations.length === 0 && (
+        <Text style={styles.muted}>
+          Aucune opération en attente d'envoi au serveur.
+        </Text>
+      )}
+
+      {!chargement &&
+        operations.map((operation) => (
+          <View key={operation.id} style={styles.card}>
+            <Text style={styles.cardTitle}>
+              {afficherType(operation.type)} hors ligne
+            </Text>
+
+            {operation.type === 'controle' ? (
+              <>
+                <Text>
+                  Code QR : {operation.donnees.qr_code || 'Non renseigné'}
+                </Text>
+                <Text>
+                  Résultat : {operation.donnees.statut || operation.donnees.resultat || 'Non renseigné'}
+                </Text>
+                <Text>
+                  Observation : {operation.donnees.observation || 'Aucune'}
+                </Text>
+              </>
+            ) : (
+              <>
+                <Text>
+                  Obligation ID : {operation.donnees.obligation_id ?? 'Non renseignée'}
+                </Text>
+                <Text>
+                  Montant : {operation.donnees.montant ?? 'Non renseigné'} Ar
+                </Text>
+                <Text>
+                  Moyen : {operation.donnees.moyen || 'Non renseigné'}
+                </Text>
+              </>
+            )}
+
+            <Text>
+              Enregistré le : {afficherDate(operation.donnees.effectue_at)}
+            </Text>
+
+            <Text style={styles.pending}>
+              {operation.statut === 'erreur'
+                ? 'Échec de synchronisation'
+                : 'En attente de synchronisation'}
+            </Text>
+          </View>
+        ))}
+
+      <View style={styles.separator} />
+
+      <Text style={styles.sectionTitle}>Historique synchronisé</Text>
+
+      <Text style={styles.muted}>
+        Opérations acceptées par le serveur et conservées sur cet appareil.
+      </Text>
+
+      <Text style={styles.count}>
+        {historique.length} opération(s) synchronisée(s)
+      </Text>
+
+      {!chargement && !erreur && historique.length === 0 && (
+        <Text style={styles.muted}>
+          Aucune opération synchronisée enregistrée localement pour le moment.
+        </Text>
+      )}
+
+      {!chargement &&
+        historique.map((operation) => (
+          <View key={operation.id} style={styles.card}>
+            <Text style={styles.cardTitle}>
+              {afficherType(operation.type)} synchronisé
+            </Text>
+
+            {operation.type === 'controle' ? (
+              <>
+                <Text>
+                  Code QR : {operation.donnees.qr_code || 'Non renseigné'}
+                </Text>
+                <Text>
+                  Résultat : {operation.donnees.statut || operation.donnees.resultat || 'Non renseigné'}
+                </Text>
+                <Text>
+                  Observation : {operation.donnees.observation || 'Aucune'}
+                </Text>
+              </>
+            ) : (
+              <>
+                <Text>
+                  Obligation ID : {operation.donnees.obligation_id ?? 'Non renseignée'}
+                </Text>
+                <Text>
+                  Montant : {operation.donnees.montant ?? 'Non renseigné'} Ar
+                </Text>
+                <Text>
+                  Moyen : {operation.donnees.moyen || 'Non renseigné'}
+                </Text>
+              </>
+            )}
+
+            <Text>
+              Enregistré le : {afficherDate(operation.donnees.effectue_at)}
+            </Text>
+            <Text>
+              Synchronisé le : {afficherDate(operation.synchronise_at)}
+            </Text>
+
+            <Text style={styles.success}>Synchronisation réussie</Text>
+          </View>
+        ))}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    padding: 20,
+    gap: 12,
+    flexGrow: 1,
+    backgroundColor: '#E8F1EC',
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#17402D',
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#17402D',
+  },
+  count: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#17402D',
+  },
+  muted: {
+    color: '#6B7A72',
+  },
+  refresh: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#17402D',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+  },
+  refreshText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  separator: {
+    height: 1,
+    backgroundColor: '#C7D8CD',
+    marginVertical: 12,
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    padding: 14,
+    gap: 6,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#17402D',
+  },
+  pending: {
+    color: '#956B12',
+    fontWeight: '700',
+  },
+  success: {
+    color: '#207245',
+    fontWeight: '700',
+  },
+  error: {
+    color: '#C0392B',
+  },
+});

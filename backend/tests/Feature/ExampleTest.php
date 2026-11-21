@@ -1,7 +1,7 @@
 <?php
 
-it('returns a successful response', function () {
-    $response = $this->get('/');
-
-    $response->assertStatus(200);
+it('returns a successful API health response', function () {
+    $this->getJson('/api/test')
+        ->assertOk()
+        ->assertJsonPath('message', 'API fonctionne');
 });

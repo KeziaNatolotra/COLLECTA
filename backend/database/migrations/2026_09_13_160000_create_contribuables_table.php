@@ -8,6 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasTable('contribuables')) {
+            return;
+        }
+
         Schema::create('contribuables', function (Blueprint $table) {
             $table->id();
             $table->string('reference')->unique();
@@ -20,8 +24,8 @@ return new class extends Migration
             $table->string('telephone')->nullable();
             $table->text('adresse')->nullable();
             $table->foreignId('fokontany_id')->nullable()->constrained('fokontany');
-            $table->foreignId('contribuable_type_id')->nullable();    
-	    $table->unsignedBigInteger('zone_id')->nullable();
+            $table->foreignId('contribuables_type_id')->nullable();
+            $table->unsignedBigInteger('zone_id')->nullable();
             $table->unsignedBigInteger('marche_id')->nullable();
             $table->string('activite')->nullable();
             $table->string('emplacement')->nullable();
@@ -33,6 +37,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (Schema::hasTable('contribuables') && \Illuminate\Support\Facades\DB::table('contribuables')->exists()) {
+            throw new \RuntimeException('Refusing to drop the populated contribuables table.');
+        }
+
         Schema::dropIfExists('contribuables');
     }
 };

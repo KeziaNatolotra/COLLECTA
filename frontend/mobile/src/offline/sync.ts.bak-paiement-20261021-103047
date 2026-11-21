@@ -1,0 +1,90 @@
+import NetInfo from '@react-native-community/netinfo';
+import { DeviceEventEmitter } from 'react-native';
+import { api, ApiError } from '@/api';
+import {
+  lireFile,
+  retirerOperation,
+  mettreAJourOperation,
+} from '@/offline/queue';
+
+let synchronisationEnCours = false;
+
+export async function synchroniserOperations(): Promise<void> {
+  if (synchronisationEnCours) return;
+  synchronisationEnCours = true;
+
+  try {
+    const connexion = await NetInfo.fetch();
+    if (connexion.isConnected !== true) return;
+
+    const operations = await lireFile();
+
+    for (const operation of operations) {
+      try {
+        if (operation.type === 'controle') {
+          const d = operation.donnees;
+          await api('/api/controles', {
+            method: 'POST',
+            body: {
+              client_operation_id: d.client_operation_id,
+              qr_code: d.qr_code,
+              statut: d.statut === 'a_suivre' ? 'anomalie' : d.statut,
+              observation: d.observation,
+              effectue_at: d.effectue_at,
+            },
+          });
+        } else if (operation.type === 'paiement') {
+          const d = operation.donnees;
+          await api('/api/paiements', {
+            method: 'POST',
+            body: {
+              obligation_id: d.obligation_id,
+              montant: d.montant,
+              numero_telephone: d.numero_telephone,
+              operateur: d.operateur,
+            },
+          });
+        }
+
+        console.log('[SYNC] Opération synchronisée :', operation.id);
+        await retirerOperation(operation.id);
+        DeviceEventEmitter.emit('COLLECTA:synchronise');
+      } catch (e) {
+        const message =
+          e instanceof ApiError
+            ? `HTTP ${e.status} : ${e.message}`
+            : e instanceof Error
+              ? e.message
+              : String(e);
+
+        console.error('[SYNC] Échec de synchronisation :', e);
+
+        DeviceEventEmitter.emit('COLLECTA:erreur-synchronisation', {
+          operationId: operation.id,
+          message,
+        });
+
+        await mettreAJourOperation(operation.id, {
+          statut: 'erreur',
+          tentatives: operation.tentatives + 1,
+        });
+
+        if (e instanceof ApiError && [0, 401, 403].includes(e.status)) break;
+        if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
+          continue;
+        }
+        break;
+      }
+    }
+  } finally {
+    synchronisationEnCours = false;
+  }
+}
+
+export function surveillerConnexion(): () => void {
+  return NetInfo.addEventListener((etat) => {
+    if (etat.isConnected === true) {
+      void synchroniserOperations();
+    }
+  });
+}

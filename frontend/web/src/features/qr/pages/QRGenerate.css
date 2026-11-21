@@ -1,0 +1,79 @@
+.qr-generation-panel {
+  display: grid;
+  gap: 10px;
+  max-width: 680px;
+  margin-bottom: 22px;
+  padding: 22px;
+  border: 1px solid #e5ebf2;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(22, 45, 77, .05);
+}
+
+.qr-generation-panel label {
+  color: #334155;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.qr-generation-panel select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #172b4d;
+  font: inherit;
+}
+
+.qr-generation-panel select:focus {
+  border-color: #0875d1;
+  outline: 3px solid rgba(8, 117, 209, .14);
+}
+
+.qr-generation-panel p {
+  margin: 0 0 4px;
+  color: #718096;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.qr-generation-panel .taxpayer-qr-print {
+  justify-self: start;
+}
+
+.qr-generate-message {
+  padding: 12px 15px;
+  border: 1px solid #b9e5d2;
+  border-radius: 9px;
+  background: #effbf5;
+  color: #147b55;
+}
+
+.qr-generate-print {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+@media (max-width: 600px) {
+  .qr-generation-panel {
+    padding: 18px;
+  }
+
+  .qr-generation-panel .taxpayer-qr-print,
+  .qr-generate-print {
+    width: 100%;
+  }
+}
+
+@media print {
+  .qr-generation-panel,
+  .qr-generate-message {
+    display: none;
+  }
+
+  .qr-generate-print {
+    display: none;
+  }
+}

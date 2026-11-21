@@ -21,6 +21,12 @@ class PermissionMiddleware
             ], 401);
         }
 
+        if (!$user->is_active) {
+            return response()->json([
+                'message' => 'Ce compte est désactivé.',
+            ], 403);
+        }
+
         if (!$user->hasPermission($permission)) {
             return response()->json([
                 'message' => 'Vous n\'avez pas la permission nécessaire.',

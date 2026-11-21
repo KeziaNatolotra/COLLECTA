@@ -3,38 +3,27 @@
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 
-test('password can be updated', function () {
+test('authenticated users can update their password', function () {
     $user = User::factory()->create();
 
-    $response = $this
-        ->actingAs($user)
-        ->from('/settings/password')
-        ->put('/settings/password', [
+    $this->actingAs($user, 'sanctum')
+        ->putJson('/api/change-password', [
             'current_password' => 'password',
             'password' => 'new-password',
             'password_confirmation' => 'new-password',
-        ]);
+        ])->assertOk();
 
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect('/settings/password');
-
-    expect(Hash::check('new-password', $user->refresh()->password))->toBeTrue();
+    expect(Hash::check('new-password', $user->fresh()->password))->toBeTrue();
 });
 
-test('correct password must be provided to update password', function () {
+test('the current password is required to update a password', function () {
     $user = User::factory()->create();
 
-    $response = $this
-        ->actingAs($user)
-        ->from('/settings/password')
-        ->put('/settings/password', [
+    $this->actingAs($user, 'sanctum')
+        ->putJson('/api/change-password', [
             'current_password' => 'wrong-password',
             'password' => 'new-password',
             'password_confirmation' => 'new-password',
-        ]);
-
-    $response
-        ->assertSessionHasErrors('current_password')
-        ->assertRedirect('/settings/password');
+        ])->assertUnprocessable()
+        ->assertJsonValidationErrors('current_password');
 });

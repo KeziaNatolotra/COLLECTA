@@ -1,0 +1,270 @@
+
+.app-layout {
+  min-height: 100vh;
+  background: #f7f8fa;
+}
+
+/* Zone principale */
+.main-content {
+  min-height: 100vh;
+  width: calc(100% - 200px);
+  margin-left: 200px;
+  display: flex;
+  flex-direction: column;
+  transition: width 2s ease, margin-left 2s ease;
+}
+
+/* Header minimaliste inspiré de l'image */
+.page-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  width: 100%;
+  flex: 0 0 auto;
+  height: 42px;
+  min-height: 42px;
+  box-sizing: border-box;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  padding: 0 14px 0 12px;
+
+  background: #ffffff;
+  border-bottom: 1px solid #edf0f2;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+/* Partie gauche : menu et titre éventuel */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Masquer le titre pour reproduire la capture */
+.page-header h1,
+.page-header p {
+  display: none;
+}
+
+/* Boutons du header */
+.header-menu-button,
+.header-icon-button {
+  position: relative;
+  width: 24px;
+  height: 28px;
+  flex: 0 0 auto;
+
+  align-items: center;
+  justify-content: space-around;
+
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+
+  color: #0263e5;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+
+  transition:
+    color 2s ease,
+    background-color 2s ease,
+    transform 2s ease;
+}
+
+.header-menu-button:hover,
+.header-icon-button:hover {
+  color: #343b44;
+  background: #f4f6f8;
+}
+
+/* Menu hamburger visible sur ordinateur */
+.header-menu-button {
+  display: inline-flex;
+}
+
+.header-icon-button {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  color: #5b6571;
+}
+
+.header-notification-count {
+  position: absolute;
+  top: -3px;
+  right: -5px;
+  display: grid;
+  min-width: 17px;
+  height: 17px;
+  place-items: center;
+  padding: 0 4px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #e24653;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Partie droite : notifications, heure, profil */
+.header-user {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+
+  min-height: 28px;
+  padding: 0;
+  border: none;
+}
+
+.language-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #475569;
+  font-size: 12px;
+}
+
+.language-switcher select {
+  max-width: 90px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 4px 6px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+}
+
+/* Avatar compact */
+.header-avatar {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+
+  display: grid;
+  place-items: center;
+
+  border: none;
+  border-radius: 50%;
+
+  color: #287be0;
+  background: #eaf3ff;
+}
+
+/* Informations du compte */
+.header-user-info {
+  display: none;
+}
+
+/* Contenu des pages */
+.page-content {
+  width: 100%;
+  max-width: 1680px;
+  box-sizing: border-box;
+  flex: 1;
+  margin-inline: auto;
+  padding: 24px 28px 36px;
+}
+
+/* Sidebar repliée */
+.app-layout.sidebar-collapsed .main-content {
+  width: calc(100% - 58px);
+  margin-left: 58px;
+}
+
+.sidebar-scrim {
+  display: none;
+}
+
+/* Tablettes */
+@media (max-width: 900px) {
+  .main-content {
+    width: calc(100% - 220px);
+    margin-left: 220px;
+  }
+
+  .page-header {
+    padding-inline: 12px;
+  }
+
+  .page-content {
+    padding: 22px 20px 32px;
+  }
+
+  .app-layout.sidebar-collapsed .main-content {
+    width: calc(100% - 58px);
+    margin-left: 58px;
+  }
+}
+
+/* Mobiles */
+@media (max-width: 700px) {
+  .main-content,
+  .app-layout.sidebar-collapsed .main-content {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .page-header {
+    height: 42px;
+    min-height: 42px;
+    padding-inline: 10px;
+  }
+
+  .header-menu-button {
+    display: inline-flex;
+  }
+
+  .header-user {
+    gap: 8px;
+  }
+
+  .header-user-info {
+    display: none;
+  }
+
+  .header-avatar {
+    width: 30px;
+    height: 30px;
+  }
+
+  .page-content {
+    padding: 18px 14px 28px;
+  }
+
+  .sidebar-scrim {
+    position: fixed;
+    z-index: 999;
+    inset: 0;
+
+    display: block;
+    border: 0;
+
+    background: rgb(10 15 24 / 45%);
+    backdrop-filter: blur(2px);
+  }
+
+  .sidebar-scrim[hidden] {
+    display: none;
+  }
+}
+
+/* Accessibilité */
+@media (prefers-reduced-motion: reduce) {
+  .main-content,
+  .header-menu-button,
+  .header-icon-button {
+    transition-duration: 0.01ms;
+  }
+}

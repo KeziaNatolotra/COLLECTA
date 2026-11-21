@@ -10,17 +10,21 @@ return new class extends Migration
      * Run the migrations.
      */
     public function up(): void
-{
-    Schema::create('paiements', function (Blueprint $table) {
-        $table->id();
-        $table->foreignId('obligation_id')->constrained('obligations')->cascadeOnDelete();
-        $table->foreignId('initiateur_id')->constrained('users')->cascadeOnDelete();
-        $table->decimal('montant', 12, 2);
-        $table->enum('moyen', ['mobile_money'])->default('mobile_money');
-        $table->enum('statut', ['pending', 'succes', 'echec'])->default('pending');
-        $table->timestamps();
-    });
-}
+    {
+        if (Schema::hasTable('paiements')) {
+            return;
+        }
+
+        Schema::create('paiements', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('obligation_id');
+            $table->foreignId('initiateur_id')->constrained('users')->cascadeOnDelete();
+            $table->decimal('montant', 12, 2);
+            $table->enum('moyen', ['mobile_money'])->default('mobile_money');
+            $table->enum('statut', ['pending', 'succes', 'echec'])->default('pending');
+            $table->timestamps();
+        });
+    }
 
     /**
      * Reverse the migrations.

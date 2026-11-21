@@ -1,0 +1,134 @@
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { synchroniserOperations } from '@/offline/sync';
+import { lireFile, OperationHorsLigne } from '@/offline/queue';
+
+export default function SyncScreen() {
+  const [operations, setOperations] = useState<OperationHorsLigne[]>([]);
+  const [chargement, setChargement] = useState(true);
+  const [erreur, setErreur] = useState('');
+
+  const charger = useCallback(async () => {
+    setChargement(true);
+    setErreur('');
+
+    try {
+      const resultat = await lireFile();
+      setOperations(resultat);
+    } catch (e) {
+      setErreur(
+        e instanceof Error ? e.message : 'Impossible de lire les opérations locales.'
+      );
+    } finally {
+      setChargement(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      charger();
+    }, [charger])
+  );
+
+  return (
+    <ScrollView contentContainerStyle={styles.container}>
+      <Text style={styles.title}>Synchronisation</Text>
+
+      <Text style={styles.count}>
+        {operations.length} opération(s) en attente
+      </Text>
+
+      <Text style={styles.muted}>
+        Les contrôles enregistrés hors ligne apparaîtront ici.
+      </Text>
+
+      <View style={styles.refresh} >
+        <Text onPress={async () => { setChargement(true); await synchroniserOperations(); await charger(); }} style={styles.refreshText}>
+          Actualiser
+        </Text>
+      </View>
+
+      {chargement && <ActivityIndicator size="large" />}
+
+      {!!erreur && <Text style={styles.error}>{erreur}</Text>}
+
+      {!chargement && !erreur && operations.length === 0 && (
+        <Text style={styles.muted}>
+          Aucune opération en attente d'envoi au serveur.
+        </Text>
+      )}
+
+      {!chargement && operations.map((operation) => (
+        <View key={operation.id} style={styles.card}>
+          <Text style={styles.cardTitle}>Contrôle hors ligne</Text>
+          <Text>Contribuable ID : {operation.donnees.contribuable_id}</Text>
+          <Text>Résultat : {operation.donnees.resultat}</Text>
+          <Text>
+            Observation : {operation.donnees.observation || 'Aucune'}
+          </Text>
+          <Text>
+            Enregistré le :{' '}
+            {new Date(operation.donnees.effectue_at).toLocaleString('fr-FR')}
+          </Text>
+          <Text style={styles.pending}>
+            {operation.statut === 'erreur'
+              ? 'Échec de synchronisation'
+              : 'En attente de synchronisation'}
+          </Text>
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    padding: 20,
+    gap: 12,
+    flexGrow: 1,
+    backgroundColor: '#E8F1EC',
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#17402D',
+  },
+  count: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#17402D',
+  },
+  muted: {
+    color: '#6B7A72',
+  },
+  refresh: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#17402D',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+  },
+  refreshText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    padding: 14,
+    gap: 6,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#17402D',
+  },
+  pending: {
+    color: '#956B12',
+    fontWeight: '700',
+  },
+  error: {
+    color: '#C0392B',
+  },
+});

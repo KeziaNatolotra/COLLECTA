@@ -52,10 +52,16 @@ class UpdateUserRequest extends FormRequest
             'role' => [
                 'required',
                 Rule::in([
-                    'admin',
-                    'responsable_communal',
-                    'responsable_financiere',
-                    'contribuable',
+
+                    'administrateur',
+                    'responsable_commune',
+                    'responsable_financière',
+                    'contribuables',
+
+                    'administrateur',
+                    'responsable_commune',
+                    'responsable_financière',
+                    'contribuables',
                     'agent_collecteur',
                 ]),
             ],

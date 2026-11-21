@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Recu;
+use App\Support\ApiPagination;
 use Illuminate\Http\Request;
 
 class RecuController extends Controller
@@ -10,9 +11,8 @@ class RecuController extends Controller
     public function index(Request $request)
     {
         return response()->json(
-            Recu::with('paiement.obligation.contribuable', 'paiement.obligation.taxe')
-                ->orderByDesc('date_emission')
-                ->get()
+            ApiPagination::forRequest(Recu::with('paiement.obligation.contribuable', 'paiement.obligation.taxe')
+                ->orderByDesc('date_emission'), $request)
         );
     }
 
@@ -32,14 +32,14 @@ class RecuController extends Controller
             ->where('numero_recu', $numeroRecu)
             ->first();
 
-        if (!$recu) {
-            return response()->json(['valide' => false, 'message' => 'Reçu inconnu.'], 404);
+        if (! $recu) {
+            return response()->json(['valide' => false, 'message' => __('Reçu inconnu.')], 404);
         }
 
         if ($recu->statut === 'annule') {
             return response()->json([
                 'valide' => false,
-                'message' => 'Ce reçu a été annulé.',
+                'message' => __('Ce reçu a été annulé.'),
                 'recu' => $recu,
             ], 200);
         }

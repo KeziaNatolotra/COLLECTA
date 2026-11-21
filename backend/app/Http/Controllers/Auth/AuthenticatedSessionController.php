@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Actions\NotifyAdministratorsOfLogin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use Illuminate\Http\JsonResponse;
@@ -13,15 +14,20 @@ class AuthenticatedSessionController extends Controller
     /**
      * Handle an incoming authentication request.
      */
-    public function store(LoginRequest $request): JsonResponse
-    {
+    public function store(
+        LoginRequest $request,
+        NotifyAdministratorsOfLogin $notifyAdministratorsOfLogin
+    ): JsonResponse {
         $request->authenticate();
 
         $request->session()->regenerate();
 
+        $user = $request->user();
+        $notifyAdministratorsOfLogin->notify($user);
+
         return response()->json([
-            'message' => 'Connexion réussie',
-            'user' => $request->user(),
+            'message' => __('Connexion réussie'),
+            'user' => $user,
         ]);
     }
 
@@ -36,7 +42,7 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerateToken();
 
         return response()->json([
-            'message' => 'Déconnexion réussie',
+            'message' => __('Déconnexion réussie'),
         ]);
     }
 }

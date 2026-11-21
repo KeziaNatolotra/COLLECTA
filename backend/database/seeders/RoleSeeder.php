@@ -11,17 +11,17 @@ class RoleSeeder extends Seeder
     {
         $roles = [
             [
-                'nom' => 'admin',
+                'nom' => 'administrateur',
                 'description' => 'Administrateur du système',
                 'is_active' => true,
             ],
             [
-                'nom' => 'responsable_financiere',
+                'nom' => 'responsable_financière',
                 'description' => 'Responsable des opérations financières et fiscales',
                 'is_active' => true,
             ],
             [
-                'nom' => 'responsable_communal',
+                'nom' => 'responsable_commune',
                 'description' => 'Responsable de la gestion communale',
                 'is_active' => true,
             ],
@@ -31,8 +31,8 @@ class RoleSeeder extends Seeder
                 'is_active' => true,
             ],
             [
-                'nom' => 'contribuable',
-                'description' => 'Utilisateur contribuable',
+                'nom' => 'contribuables',
+                'description' => 'Utilisateur contribuables',
                 'is_active' => true,
             ],
         ];

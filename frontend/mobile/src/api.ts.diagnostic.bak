@@ -1,0 +1,81 @@
+import { Platform } from "react-native";
+import * as SecureStore from "expo-secure-store";
+import { API_URL } from "./config";
+
+const TOKEN_KEY = "agent_token";
+
+// SecureStore n'existe pas dans le navigateur : localStorage pour l'aperçu web
+const web = () => (globalThis as any).localStorage;
+
+export const getToken = async (): Promise<string | null> =>
+  Platform.OS === "web" ? web().getItem(TOKEN_KEY) : SecureStore.getItemAsync(TOKEN_KEY);
+
+export const saveToken = async (token: string) => {
+  if (Platform.OS === "web") web().setItem(TOKEN_KEY, token);
+  else await SecureStore.setItemAsync(TOKEN_KEY, token);
+};
+
+export const clearToken = async () => {
+  if (Platform.OS === "web") web().removeItem(TOKEN_KEY);
+  else await SecureStore.deleteItemAsync(TOKEN_KEY);
+};
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+type Options = { method?: string; body?: unknown; auth?: boolean };
+
+export async function api<T = any>(path: string, options: Options = {}): Promise<T> {
+  const { method = "GET", body, auth = true } = options;
+
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "Content-Type": "application/json",
+  };
+
+  if (auth) {
+    const token = await getToken();
+    console.log(`[API] ${path} — jeton présent :`, !!token);
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+
+  let response: Response;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+  } catch {
+    throw new ApiError("Le serveur ne répond pas. Vérifiez la connexion. La fiche locale reste disponible si elle a déjà été enregistrée.", 0);
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    console.log("[API ERREUR]", {
+      path,
+      status: response.status,
+      message: data?.message ?? JSON.stringify(data),
+    });
+
+    throw new ApiError(
+      data?.message ?? JSON.stringify(data) ?? "Erreur serveur.",
+      response.status
+    );
+  }
+
+  return data as T;
+}

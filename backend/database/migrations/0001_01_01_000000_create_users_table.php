@@ -21,13 +21,7 @@ return new class extends Migration
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
 
-            $table->enum('role', [
-                'administrateur' ,
-                'responsable_commune' ,
-                'responsable_financière' ,
-                'contribuable' ,
-                'agent_collecteur' ,
-            ])->default('contribuable');
+            $table->string('role')->default('contribuables');
 
             $table->rememberToken();
             $table->timestamps();

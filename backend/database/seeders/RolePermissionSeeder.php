@@ -3,208 +3,425 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class RolePermissionSeeder extends Seeder
 {
+    /**
+     * Rôles obligatoires (doivent exister dans la table roles).
+     */
+    private const REQUIRED_ROLES = [
+        'administrateur',
+        'responsable_commune',
+        'responsable_financière',
+        'agent_collecteur',
+        'contribuables',
+    ];
+
     public function run(): void
     {
         $roles = DB::table('roles')->pluck('id', 'nom');
         $permissions = DB::table('permissions')->pluck('id', 'nom');
 
-        // =====================================================
-        // ADMIN
-        // Toutes les permissions
-        // =====================================================
-        $adminPermissions = $permissions->values();
-
-        foreach ($adminPermissions as $permissionId) {
-            DB::table('role_permissions')->updateOrInsert(
-                [
-                    'role_id' => $roles['admin'],
-                    'permission_id' => $permissionId,
-                ],
-                [
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]
-            );
+        foreach (self::REQUIRED_ROLES as $roleName) {
+            if (! isset($roles[$roleName])) {
+                throw new \RuntimeException(
+                    "Le rôle '{$roleName}' n'existe pas dans la table roles."
+                );
+            }
         }
 
-        // =====================================================
-        // RESPONSABLE FINANCIERE
-        // =====================================================
-        $responsableFinancierePermissions = [
-            'contribuables.create',
-            'contribuables.view',
-            'contribuables.edit',
+        DB::transaction(function () use ($roles, $permissions) {
 
-            'qr.generate',
-            'qr.verify',
-            'qr.deactivate',
+            // =================================================
+            // ADMINISTRATEUR : toutes les permissions
+            // (utilisateurs, rôles/permissions, contribuables,
+            //  paramètres, rapports, notifications, tableau de bord)
+            // =================================================
+            $this->syncAllPermissions($roles['administrateur'], $permissions);
 
-            'taxes.create',
-            'taxes.view',
-            'taxes.edit',
-            'taxes.activate',
-            'taxes.deactivate',
+            // =================================================
+            // RESPONSABLE FINANCIÈRE
+            // Tableau de bord, paiements, taxes et redevances,
+            // journal d'audit, obligations fiscales, périodicités,
+            // échéances, reçus, recettes, rapports financiers
+            // =================================================
+            $this->syncPermissions($roles['responsable_financière'], [
 
-            'periodicites.create',
-            'periodicites.view',
-            'periodicites.edit',
-            'periodicites.activate',
-            'periodicites.deactivate',
+                // Tableau de bord
+                'dashboard.view',
 
-            'affectations.create',
-            'affectations.view',
+                // Contribuables
+                'contribuables.view',
+                'contribuables.edit',
+                'contribuables.deactivate',
 
-            'obligations.generate',
-            'obligations.view',
-            'obligations.cancel',
-            'obligations.control',
+                // QR Codes
+                'qr.generate',
+                'qr.view',
+                'qr.verify',
+                'qr.deactivate',
 
-            'paiements.view',
-            'paiements.initiate',
-            'paiements.verify',
+                // Taxes et redevances
+                'taxes.create',
+                'taxes.view',
+                'taxes.edit',
+                'taxes.activate',
+                'taxes.deactivate',
+                'taxes.delete',
 
-            'transactions.supervise',
-            'transactions.view',
-            'transactions.anomalies',
+                // Périodicités
+                'periodicites.create',
+                'periodicites.view',
+                'periodicites.edit',
+                'periodicites.activate',
+                'periodicites.deactivate',
 
-            'recus.view',
-            'recus.verify',
-            'recus.download',
+                // Affectations
+                'affectations.create',
+                'affectations.view',
+                'affectations.edit',
+                'affectations.activate',
+                'affectations.deactivate',
 
-            'controles.view',
-            'controles.register',
+                // Obligations fiscales
+                'obligations.generate',
+                'obligations.view',
+                'obligations.cancel',
+                'obligations.control',
 
-            'rapports.generate',
-            'rapports.view',
-            'rapports.export',
+                // Échéances
+                'echeances.view',
 
-            'audit.view',
-        ];
+                // Exonérations
+                'exonerations.view',
+                'exonerations.post',
 
-        $this->assignPermissions(
-            $roles['responsable_financiere'],
-            $responsableFinancierePermissions,
-            $permissions
-        );
+                // Paiements
+                'paiements.view',
+                'paiements.verify',
 
-        // =====================================================
-        // RESPONSABLE COMMUNAL
-        // =====================================================
-        $responsableCommunalPermissions = [
-            'contribuables.view',
+                // Transactions
+                'transactions.supervise',
+                'transactions.view',
+                'transactions.verify',
+                'transactions.anomalies',
 
-            'qr.verify',
+                // Reçus
+                'recus.generate',
+                'recus.view',
+                'recus.verify',
+                'recus.print',
+                'recus.download',
 
-            'taxes.view',
+                // Recettes
+                'recettes.view',
 
-            'obligations.view',
+                // Contrôles
+                'controles.supervise',
+                'controles.view',
+                'controles.analyze',
 
-            'paiements.view',
+                // Agents
+                'agents.create',
+                'agents.view',
+                'agents.edit',
+                'agents.assign_zone',
+                'agents.deactivate',
 
-            'recus.view',
-            'recus.verify',
+                // Rapports financiers
+                'rapports.generate',
+                'rapports.view',
+                'rapports.export',
 
-            'controles.view',
+                // Journal d'audit
+                'audit.view',
 
-            'rapports.view',
-            'rapports.generate',
+                // Notifications
+                'notifications.view',
+                'notifications.configure',
 
-            'notifications.view',
-        ];
+                // Profil
+                'profile.view',
+                'profile.edit',
+            ], $permissions);
 
-        $this->assignPermissions(
-            $roles['responsable_communal'],
-            $responsableCommunalPermissions,
-            $permissions
-        );
+            // =================================================
+            // RESPONSABLE COMMUNE
+            // Tableau de bord, suivi des opérations de collecte,
+            // agents collecteurs, exonérations, recettes
+            // communales, paiements, contribuables, zones et
+            // emplacements, rapports, taxes, obligations fiscales
+            // =================================================
+            $this->syncPermissions($roles['responsable_commune'], [
 
-        // =====================================================
-        // AGENT COLLECTEUR
-        // =====================================================
-        $agentCollecteurPermissions = [
-            'contribuables.view',
+                // Tableau de bord
+                'dashboard.view',
 
-            'qr.verify',
+                // Suivi des opérations de collecte
+                'collectes.view',
+                'collectes.supervise',
 
-            'obligations.view',
+                // Contribuables
+                'contribuables.create',
+                'contribuables.view',
+                'contribuables.edit',
+                'contribuables.deactivate',
 
-            'paiements.initiate',
+                // Types de contribuables
+                'types_contribuables.create',
+                'types_contribuables.view',
+                'types_contribuables.edit',
+                'types_contribuables.deactivate',
 
-            'recus.verify',
+                // QR Codes
+                'qr.generate',
+                'qr.view',
+                'qr.verify',
 
-            'controles.register',
+                // Taxes et redevances (consultation)
+                'taxes.view',
 
-            'offline.sync',
+                // Affectations
+                'affectations.create',
+                'affectations.view',
+                'affectations.edit',
+                'affectations.activate',
+                'affectations.deactivate',
 
-            'history.view',
-        ];
+                // Obligations fiscales
+                'obligations.generate',
+                'obligations.view',
+                'obligations.cancel',
+                'obligations.control',
 
-        $this->assignPermissions(
-            $roles['agent_collecteur'],
-            $agentCollecteurPermissions,
-            $permissions
-        );
+                // Exonérations (suivi)
+                'exonerations.view',
+                'exonerations.review',
 
-        // =====================================================
-        // CONTRIBUABLE
-        // =====================================================
-        $contribuablePermissions = [
-            'profile.view',
-            'profile.edit',
+                // Paiements
+                'paiements.view',
+                'paiements.verify',
 
-            'qr.view',
+                // Transactions
+                'transactions.view',
 
-            'taxes.view',
+                // Recettes communales
+                'recettes.view',
 
-            'obligations.view',
+                // Reçus
+                'recus.view',
+                'recus.verify',
 
-            'paiements.initiate',
+                // Contrôles
+                'controles.view',
 
-            'transactions.view',
+                // Agents collecteurs
+                'agents.view',
+                'agents.edit',
+                'agents.assign_zone',
+                'agents.deactivate',
 
-            'recus.view',
-            'recus.download',
+                // Zones
+                'zones.create',
+                'zones.view',
+                'zones.edit',
+                'zones.deactivate',
 
-            'notifications.view',
+                // Fokontany
+                'fokontany.create',
+                'fokontany.view',
+                'fokontany.edit',
+                'fokontany.deactivate',
 
-            'history.view',
-        ];
+                // Marchés
+                'marches.create',
+                'marches.view',
+                'marches.edit',
+                'marches.deactivate',
 
-        $this->assignPermissions(
-            $roles['contribuable'],
-            $contribuablePermissions,
-            $permissions
+                // Emplacements
+                'emplacements.create',
+                'emplacements.view',
+                'emplacements.edit',
+                'emplacements.deactivate',
+
+                // Rapports
+                'rapports.generate',
+                'rapports.view',
+                'rapports.export',
+
+                // Notifications
+                'notifications.view',
+                'notifications.configure',
+
+                // Profil
+                'profile.view',
+                'profile.edit',
+            ], $permissions);
+
+            // =================================================
+            // AGENT COLLECTEUR
+            // Statistiques financières, échéances, rapports,
+            // montants, opérations de collecte, scan QR,
+            // mode hors connexion, synchronisation, zone
+            // d'affectation, contrôles terrain
+            // =================================================
+            $this->syncPermissions($roles['agent_collecteur'], [
+
+                // Statistiques financières
+                'statistiques.view',
+
+                // Échéances
+                'echeances.view',
+
+                // Contribuables
+                'contribuables.view',
+
+                // QR Codes
+                'qr.view',
+                'qr.verify',
+
+                // Obligations
+                'obligations.view',
+
+                // Opérations de collecte et montants
+                'collectes.view',
+                'collectes.register',
+
+                // Paiements
+                'paiements.view',
+
+                // Reçus
+                'recus.view',
+                'recus.verify',
+
+                // Zone d'affectation
+                'zones.view',
+
+                // Contrôles terrain
+                'controles.view',
+                'controles.register',
+
+                // Rapports
+                'rapports.view',
+
+                // Notifications
+                'notifications.view',
+                'notifications.configure',
+
+                // Hors connexion et synchronisation
+                'offline.sync',
+
+                // Historique
+                'history.view',
+
+                // Profil
+                'profile.view',
+                'profile.edit',
+            ], $permissions);
+
+            // =================================================
+            // CONTRIBUABLE
+            // Notifications, paiement autorisé, reçus, QR,
+            // obligations, demande d'exonération, profil
+            // =================================================
+            $this->syncPermissions($roles['contribuables'], [
+
+                // Profil
+                'profile.view',
+                'profile.edit',
+
+                // QR Code
+                'qr.view',
+
+                // Taxes
+                'taxes.view',
+
+                // Obligations
+                'obligations.view',
+
+                // Exonérations
+                'exonerations.view',
+                'exonerations.request',
+
+                // Paiements
+                'paiements.view',
+                'paiements.initiate',
+
+                // Transactions
+                'transactions.view',
+
+                // Reçus
+                'recus.view',
+                'recus.download',
+
+                // Notifications
+                'notifications.view',
+                'notifications.configure',
+
+                // Historique
+                'history.view',
+            ], $permissions);
+        });
+
+        $this->command?->info(
+            'Les permissions des rôles ont été configurées avec succès.'
         );
     }
 
     /**
-     * Attribue plusieurs permissions à un rôle.
+     * Donner toutes les permissions à un rôle.
      */
-    private function assignPermissions(
+    private function syncAllPermissions(int $roleId, Collection $permissions): void
+    {
+        $this->replaceRolePermissions($roleId, $permissions->values()->all());
+    }
+
+    /**
+     * Synchroniser les permissions d'un rôle à partir de leurs noms.
+     */
+    private function syncPermissions(
         int $roleId,
         array $permissionNames,
-        $permissions
+        Collection $permissions
     ): void {
-        foreach ($permissionNames as $permissionName) {
+        $ids = [];
 
-            if (!isset($permissions[$permissionName])) {
+        foreach (array_unique($permissionNames) as $permissionName) {
+            if (! isset($permissions[$permissionName])) {
+                $this->command?->warn(
+                    "Permission inexistante : {$permissionName}"
+                );
+
                 continue;
             }
 
-            DB::table('role_permissions')->updateOrInsert(
-                [
-                    'role_id' => $roleId,
-                    'permission_id' => $permissions[$permissionName],
-                ],
-                [
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]
-            );
+            $ids[] = $permissions[$permissionName];
+        }
+
+        $this->replaceRolePermissions($roleId, $ids);
+    }
+
+    /**
+     * Remplace les permissions d'un rôle (une seule requête d'insertion).
+     */
+    private function replaceRolePermissions(int $roleId, array $permissionIds): void
+    {
+        DB::table('role_permissions')->where('role_id', $roleId)->delete();
+
+        $now = now();
+
+        $rows = array_map(fn ($permissionId) => [
+            'role_id' => $roleId,
+            'permission_id' => $permissionId,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], $permissionIds);
+
+        if ($rows !== []) {
+            DB::table('role_permissions')->insert($rows);
         }
     }
 }

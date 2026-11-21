@@ -1,0 +1,14 @@
+.exoneration-request-modal {
+  width: min(100%, 760px);
+}
+
+.exoneration-document-modal {
+  width: min(100%, 1100px);
+}
+
+.exoneration-document-preview {
+  display: block;
+  width: 100%;
+  height: min(75vh, 900px);
+  border: 0;
+}

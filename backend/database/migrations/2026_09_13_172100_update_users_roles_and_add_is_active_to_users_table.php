@@ -1,37 +1,20 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        // Modifier directement l'ENUM avec les nouveaux rôles
-        DB::statement("
-            ALTER TABLE users
-            MODIFY role ENUM(
-                'admin',
-                'responsable_financiere',
-                'responsable_communal',
-                'agent_collecteur',
-                'contribuable'
-            ) NOT NULL DEFAULT 'contribuable'
-        ");
+        Schema::table('users', function (Blueprint $table): void {
+            $table->string('role')->default('contribuables')->change();
+        });
     }
 
     public function down(): void
     {
-        // Revenir aux anciens rôles
-        DB::statement("
-            ALTER TABLE users
-            MODIFY role ENUM(
-                'administrateur',
-                'responsable_commune',
-                'responsable_financière',
-                'contribuable',
-                'agent_collecteur'
-            ) NOT NULL DEFAULT 'contribuable'
-        ");
+        // Role names are data and cannot be safely restricted to a former enum.
     }
 };

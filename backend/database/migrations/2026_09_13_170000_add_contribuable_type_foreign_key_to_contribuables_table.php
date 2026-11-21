@@ -8,10 +8,23 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (!Schema::hasTable('contribuables') || !Schema::hasColumn('contribuables', 'contribuables_type_id')) {
+            return;
+        }
+
+        $foreignKeyExists = collect(Schema::getForeignKeys('contribuables'))
+            ->contains(fn (array $foreignKey): bool => $foreignKey['columns'] === ['contribuables_type_id']
+                && $foreignKey['foreign_table'] === 'contribuables_types'
+                && $foreignKey['foreign_columns'] === ['id']);
+
+        if ($foreignKeyExists) {
+            return;
+        }
+
         Schema::table('contribuables', function (Blueprint $table) {
-            $table->foreign('contribuable_type_id')
+            $table->foreign('contribuables_type_id')
                 ->references('id')
-                ->on('contribuable_types')
+                ->on('contribuables_types')
                 ->restrictOnDelete()
                 ->cascadeOnUpdate();
         });
@@ -19,8 +32,21 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (!Schema::hasTable('contribuables')) {
+            return;
+        }
+
+        $foreignKeyExists = collect(Schema::getForeignKeys('contribuables'))
+            ->contains(fn (array $foreignKey): bool => $foreignKey['columns'] === ['contribuables_type_id']
+                && $foreignKey['foreign_table'] === 'contribuables_types'
+                && $foreignKey['foreign_columns'] === ['id']);
+
+        if (!$foreignKeyExists) {
+            return;
+        }
+
         Schema::table('contribuables', function (Blueprint $table) {
-            $table->dropForeign(['contribuable_type_id']);
+            $table->dropForeign(['contribuables_type_id']);
         });
     }
 };

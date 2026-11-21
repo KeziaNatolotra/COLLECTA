@@ -1,0 +1,308 @@
+.taxe-list-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.taxe-list-page .page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.taxe-list-page .page-header h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(20px, 2vw, 25px);
+}
+
+.taxe-list-page .page-header p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.taxe-list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.taxe-list-toolbar p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.taxe-list-search {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: min(100%, 28rem);
+  min-height: 43px;
+  padding: 0.625rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+  background: var(--surface);
+}
+
+.taxe-list-search input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  color: var(--ink);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+}
+
+.taxe-list-table {
+  overflow-x: auto;
+}
+
+.taxe-list-table th,
+.taxe-list-table td {
+  white-space: nowrap;
+}
+
+.taxe-detail-button {
+  display: inline-block;
+  padding: 0;
+  border: 0;
+  color: var(--blue-strong);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 680;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.taxe-detail-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.taxe-list-empty {
+  padding: 30px 18px;
+  border: 1px dashed #cbd7df;
+  border-radius: 14px;
+  color: var(--muted);
+  background: rgb(255 255 255 / 75%);
+  font-size: 13px;
+  text-align: center;
+}
+
+.modal-panel.taxe-detail-modal {
+  width: min(100%, 760px);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.taxe-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0 0;
+}
+
+.taxe-detail-grid > div {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.taxe-detail-grid dt {
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 680;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.taxe-detail-grid dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.taxe-detail-description {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.modal-panel.taxe-modal-panel {
+  width: min(100%, 1000px);
+  max-height: min(90vh, 880px);
+  overflow: auto;
+}
+
+.taxe-modal-content {
+  padding: 22px 24px 24px;
+}
+
+.taxe-form-modal .page-header {
+  display: none;
+}
+
+.taxe-form-modal .taxe-form {
+  width: 100%;
+  max-width: none;
+}
+
+.taxe-form-modal .taxe-form-section {
+  padding: 18px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.taxe-form-modal .taxe-form-section h3 {
+  color: #334155;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.taxe-form-modal .taxe-form-grid {
+  gap: 16px 20px;
+}
+
+.taxe-form-modal .taxe-form .taxe-form-grid label {
+  gap: 7px;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.taxe-form-modal .taxe-form-grid input:not([type="checkbox"]),
+.taxe-form-modal .taxe-form-grid select,
+.taxe-form-modal .taxe-form-grid textarea {
+  min-height: 42px;
+  padding: 0 15px;
+  border: 1px solid #e2e8f0;
+  border-radius: 22px;
+  color: #0f172a;
+  background: #f8fafc;
+  font-size: 14px;
+}
+
+.taxe-form-modal .taxe-form-grid textarea {
+  min-height: 80px;
+  padding: 12px 15px;
+  border-radius: 12px;
+}
+
+.taxe-form-modal .taxe-form-grid input:focus,
+.taxe-form-modal .taxe-form-grid select:focus,
+.taxe-form-modal .taxe-form-grid textarea:focus {
+  border-color: #93a9cf;
+  outline: 0;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgb(30 64 175 / 8%);
+}
+
+.taxe-modal-actions,
+.taxe-form-modal .modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 18px -24px -24px;
+  padding: 18px 24px;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.taxe-modal-actions a,
+.taxe-modal-actions button,
+.taxe-form-modal .modal-actions button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 22px;
+  color: #475569;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.taxe-modal-actions .btn-primary,
+.taxe-form-modal .modal-actions .btn-primary {
+  border-color: #0866dc;
+  color: #fff;
+  background: #0866dc;
+  box-shadow: 0 4px 10px rgb(8 102 220 / 18%);
+}
+
+.taxe-modal-actions .btn-primary:hover,
+.taxe-form-modal .modal-actions .btn-primary:hover:not(:disabled) {
+  border-color: #0758bd;
+  background: #0758bd;
+}
+
+.taxe-form-modal .modal-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.taxe-history-table {
+  overflow-x: auto;
+}
+
+.taxe-history-table th {
+  white-space: nowrap;
+}
+
+.taxe-history-table pre {
+  max-width: 260px;
+  max-height: 180px;
+  overflow: auto;
+  margin: 0;
+  color: #334155;
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .taxe-list-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .taxe-list-search {
+    width: 100%;
+  }
+
+  .taxe-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .taxe-modal-content {
+    padding: 18px 16px;
+  }
+
+  .taxe-modal-actions,
+  .taxe-form-modal .modal-actions {
+    margin: 18px -16px -18px;
+    padding: 16px;
+  }
+
+  .taxe-modal-actions a,
+  .taxe-modal-actions button,
+  .taxe-form-modal .modal-actions button {
+    flex: 1;
+    padding: 0 12px;
+  }
+}

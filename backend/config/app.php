@@ -53,6 +53,8 @@ return [
     */
 
     'url' => env('APP_URL', 'http://localhost'),
+    'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
+    'initial_admin_password' => env('INITIAL_ADMIN_PASSWORD'),
 
     /*
     |--------------------------------------------------------------------------
@@ -66,6 +68,7 @@ return [
     */
 
     'timezone' => env('APP_TIMEZONE', 'UTC'),
+    'business_timezone' => env('APP_BUSINESS_TIMEZONE', 'Indian/Antananarivo'),
 
     /*
     |--------------------------------------------------------------------------
@@ -78,9 +81,9 @@ return [
     |
     */
 
-    'locale' => env('APP_LOCALE', 'en'),
+    'locale' => env('APP_LOCALE', 'mg'),
 
-    'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
+    'fallback_locale' => env('APP_FALLBACK_LOCALE', 'fr'),
 
     'faker_locale' => env('APP_FAKER_LOCALE', 'en_US'),
 

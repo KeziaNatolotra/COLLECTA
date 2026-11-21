@@ -2,61 +2,148 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Obligation;
+use App\Models\Paiement;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
-use App\Models\Recu;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class MockMobileMoneyController extends Controller
 {
-    /**
-     * Simule le callback envoyé par l'opérateur Mobile Money.
-     * En vrai production, cette route serait appelée par l'opérateur externe,
-     * pas par le frontend — ici on la déclenche manuellement pour simuler.
-     */
     public function callback(Request $request, string $referenceExterne)
     {
         $validated = $request->validate([
-            'resultat' => 'required|in:succes,echec',
+            'pin' => ['required', 'string', 'regex:/^\d{4}$/'],
         ]);
+        $resultat = $validated['pin'] === '0000' ? 'echec' : 'succes';
 
-        $transaction = Transaction::where('reference_externe', $referenceExterne)->firstOrFail();
+        $result = DB::transaction(function () use ($request, $referenceExterne, $resultat): array {
+            $transaction = Transaction::query()
+                ->where('reference_externe', $referenceExterne)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $paiement = Paiement::query()
+                ->lockForUpdate()
+                ->findOrFail($transaction->paiement_id);
+            $obligation = Obligation::query()
+                ->lockForUpdate()
+                ->findOrFail($paiement->obligation_id);
 
-        // Empêche de traiter deux fois le même callback (double callback = anomalie)
-        if ($transaction->statut !== 'pending') {
-            return response()->json([
-                'message' => 'Ce paiement a déjà été traité. Callback ignoré.',
-            ], 409);
-        }
+            abort_unless(
+                $request->user()->role !== 'contribuables'
+                    || $obligation->contribuable_id === $request->user()->id,
+                404
+            );
 
-        $transaction->update([
-            'statut' => $validated['resultat'],
-            'callback_recu_at' => now(),
-            'callback_payload' => $request->all(),
+            if ($transaction->statut !== 'pending' || $transaction->callback_recu_at !== null) {
+                abort(409, __('Ce paiement a déjà été traité.'));
+            }
+
+            if ($resultat === 'succes') {
+                $resteAPayer = (float) $obligation->reste_a_payer;
+
+                if ((float) $paiement->montant > $resteAPayer) {
+                    throw ValidationException::withMessages([
+                        'montant' => __('Le paiement dépasse le reste à payer sur cette obligation.'),
+                    ]);
+                }
+
+                $nouveauMontantPaye = (float) $obligation->montant_paye + (float) $paiement->montant;
+                $obligation->update([
+                    'montant_paye' => $nouveauMontantPaye,
+                ]);
+                $obligation->refresh()->updateFinancialStatus();
+
+                $paiement->recu()->create([
+                    'montant' => $paiement->montant,
+                    'date_emission' => now(),
+                    'statut' => 'valide',
+                ]);
+            }
+
+            $transaction->update([
+                'statut' => $resultat,
+                'callback_recu_at' => now(),
+                'callback_payload' => ['resultat' => $resultat],
+            ]);
+            $paiement->update(['statut' => $resultat]);
+
+            return [
+                'transaction' => $transaction->fresh(),
+                'paiement' => $paiement->fresh()->load('obligation.taxe', 'recu', 'transaction'),
+                'resultat' => $resultat,
+            ];
+        });
+
+        $statuses = [
+            'succes' => 'success',
+            'echec' => 'failed',
+        ];
+        $messages = [
+            'succes' => 'Paiement effectué avec succès.',
+            'echec' => 'Le paiement a échoué. Le montant n’a pas été débité.',
+        ];
+
+        return response()->json([
+            'status' => $statuses[$result['resultat']],
+            'reference' => $result['transaction']->reference_externe,
+            'montant' => $result['paiement']->montant,
+            'operateur' => $result['transaction']->operateur,
+            'numero_telephone' => $result['transaction']->numero_telephone,
+            'date' => $result['transaction']->callback_recu_at,
+            'message' => __($messages[$result['resultat']]),
+            'paiement' => $result['paiement'],
+            'recu' => $result['paiement']->recu,
         ]);
+    }
 
-        $paiement = $transaction->paiement;
-        $paiement->update(['statut' => $validated['resultat']]);
+    public function cancel(Request $request, string $referenceExterne)
+    {
+        $result = DB::transaction(function () use ($request, $referenceExterne): array {
+            $transaction = Transaction::query()
+                ->where('reference_externe', $referenceExterne)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $paiement = Paiement::query()
+                ->lockForUpdate()
+                ->findOrFail($transaction->paiement_id);
+            $obligation = Obligation::query()
+                ->lockForUpdate()
+                ->findOrFail($paiement->obligation_id);
 
-        if ($validated['resultat'] === 'succes') {
-            $obligation = $paiement->obligation;
-            $nouveauMontantPaye = $obligation->montant_paye + $paiement->montant;
+            abort_unless(
+                $request->user()->role !== 'contribuables'
+                    || $obligation->contribuable_id === $request->user()->id,
+                404
+            );
 
-            $obligation->update([
-                'montant_paye' => $nouveauMontantPaye,
-                'statut' => $nouveauMontantPaye >= $obligation->montant_du
-                    ? 'paye'
-                    : 'partiellement_paye',
+            if ($transaction->statut !== 'pending') {
+                abort(409, __('Ce paiement ne peut plus être annulé.'));
+            }
+
+            $transaction->update([
+                'statut' => 'annule',
+                'callback_payload' => ['action' => 'annulation'],
             ]);
-            Recu::create([
-            'paiement_id' => $paiement->id,
-            'numero_recu' => 'HTK-RCT-' . now()->format('Y') . '-' . str_pad((string) $paiement->id, 6, '0', STR_PAD_LEFT),
-            'montant' => $paiement->montant,
-            'date_emission' => now(),
-            'statut' => 'valide',
-            ]);
-        }
+            $paiement->update(['statut' => 'annule']);
 
+            return [
+                'transaction' => $transaction->fresh(),
+                'paiement' => $paiement->fresh()->load('obligation.taxe', 'recu', 'transaction'),
+            ];
+        });
 
-        return response()->json($transaction->load('paiement.obligation'));
+        return response()->json([
+            'status' => 'cancelled',
+            'reference' => $result['transaction']->reference_externe,
+            'montant' => $result['paiement']->montant,
+            'operateur' => $result['transaction']->operateur,
+            'numero_telephone' => $result['transaction']->numero_telephone,
+            'date' => $result['transaction']->updated_at,
+            'message' => __('Le paiement a été annulé. Aucun montant n’a été débité.'),
+            'paiement' => $result['paiement'],
+            'recu' => null,
+        ]);
     }
 }

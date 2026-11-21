@@ -1,0 +1,28 @@
+.qr-private-notice {
+  display: grid;
+  min-height: 100vh;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 24px;
+  background: #f7faff;
+  color: #172b4d;
+  text-align: center;
+}
+
+.qr-private-notice > svg {
+  color: #0875d1;
+}
+
+.qr-private-notice h1 {
+  margin: 0;
+  font-size: clamp(24px, 5vw, 34px);
+}
+
+.qr-private-notice p {
+  max-width: 460px;
+  margin: 0;
+  color: #718096;
+  line-height: 1.6;
+}

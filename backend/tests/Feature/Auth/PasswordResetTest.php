@@ -2,59 +2,56 @@
 
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 
-test('reset password link screen can be rendered', function () {
-    $response = $this->get('/forgot-password');
-
-    $response->assertStatus(200);
-});
-
-test('reset password link can be requested', function () {
+test('password reset link can be requested through the API', function () {
     Notification::fake();
-
     $user = User::factory()->create();
 
-    $this->post('/forgot-password', ['email' => $user->email]);
+    $this->postJson('/api/forgot-password', ['email' => $user->email])
+        ->assertOk()
+        ->assertJsonPath('message', 'Si le compte existe, un lien de réinitialisation sera envoyé.');
 
-    Notification::assertSentTo($user, ResetPassword::class);
+    Notification::assertSentTo(
+        $user,
+        ResetPassword::class,
+        fn (ResetPassword $notification): bool => str_starts_with(
+            $notification->toMail($user)->actionUrl,
+            config('app.frontend_url').'/reset-password/'
+        )
+    );
 });
 
-test('reset password screen can be rendered', function () {
-    Notification::fake();
-
-    $user = User::factory()->create();
-
-    $this->post('/forgot-password', ['email' => $user->email]);
-
-    Notification::assertSentTo($user, ResetPassword::class, function ($notification) {
-        $response = $this->get('/reset-password/'.$notification->token);
-
-        $response->assertStatus(200);
-
-        return true;
-    });
+test('password reset requests do not reveal whether an account exists', function () {
+    $this->postJson('/api/forgot-password', ['email' => 'unknown@example.test'])
+        ->assertOk()
+        ->assertJsonPath('message', 'Si le compte existe, un lien de réinitialisation sera envoyé.');
 });
 
-test('password can be reset with valid token', function () {
-    Notification::fake();
+test('password can be reset with a valid token', function () {
+    $user = User::factory()->create();
+    $token = Password::broker()->createToken($user);
 
+    $this->postJson('/api/reset-password', [
+        'token' => $token,
+        'email' => $user->email,
+        'password' => 'new-password',
+        'password_confirmation' => 'new-password',
+    ])->assertOk();
+
+    expect(Hash::check('new-password', $user->fresh()->password))->toBeTrue();
+});
+
+test('password cannot be reset with an invalid token', function () {
     $user = User::factory()->create();
 
-    $this->post('/forgot-password', ['email' => $user->email]);
-
-    Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
-        $response = $this->post('/reset-password', [
-            'token' => $notification->token,
-            'email' => $user->email,
-            'password' => 'password',
-            'password_confirmation' => 'password',
-        ]);
-
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('login'));
-
-        return true;
-    });
+    $this->postJson('/api/reset-password', [
+        'token' => 'invalid-token',
+        'email' => $user->email,
+        'password' => 'new-password',
+        'password_confirmation' => 'new-password',
+    ])->assertUnprocessable()
+        ->assertJsonValidationErrors('email');
 });

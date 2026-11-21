@@ -1,0 +1,101 @@
+.taxe-form {
+  width: 100%;
+  max-width: 960px;
+  gap: 0;
+}
+
+.taxe-form-section {
+  display: grid;
+  gap: 12px;
+  padding: 16px 0;
+}
+
+.taxe-form-section:first-child {
+  padding-top: 0;
+}
+
+.taxe-form-section h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.taxe-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px 20px;
+}
+
+.taxe-form .taxe-form-grid label {
+  min-width: 0;
+  gap: 5px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.taxe-form .taxe-form-grid input:not([type="checkbox"]),
+.taxe-form .taxe-form-grid select,
+.taxe-form .taxe-form-grid textarea {
+  min-height: 38px;
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+
+.taxe-form .taxe-form-grid input:focus,
+.taxe-form .taxe-form-grid select:focus,
+.taxe-form .taxe-form-grid textarea:focus {
+  box-shadow: 0 0 0 2px rgb(18 131 173 / 10%);
+}
+
+.taxe-form-full {
+  grid-column: 1 / -1;
+}
+
+.taxe-form textarea {
+  min-height: 76px;
+}
+
+.taxe-form-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.taxe-form-note code {
+  color: var(--ink-soft);
+}
+
+.taxe-form-status > span:nth-child(2) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  font-weight: 400;
+}
+
+.taxe-form .taxe-form-status input[type="checkbox"] {
+  width: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--blue-strong);
+}
+
+@media (max-width: 640px) {
+  .taxe-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .taxe-form-section {
+    padding: 14px 0;
+  }
+
+  .taxe-form-full {
+    grid-column: auto;
+  }
+}
