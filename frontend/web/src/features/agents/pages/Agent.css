@@ -15,6 +15,7 @@
   max-width: 480px;
   align-items: center;
   gap: 10px;
+  margin-top: 30px;
   margin-bottom: 20px;
   padding: 0 13px;
   border: 1px solid #dbe3ec;
@@ -332,6 +333,18 @@
 
 .agent-activity-table table {
   min-width: 720px;
+}
+
+.agent-activity-description,
+.agent-activity-status {
+  display: block;
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.agent-activity-status {
+  text-transform: capitalize;
 }
 
 @media (max-width: 600px) {

@@ -1,6 +1,5 @@
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState, useEffect} from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View, DeviceEventEmitter} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -16,6 +15,10 @@ import LogoCollecta from '@/offline/LogoCollecta';
 import { useAuth } from '@/auth';
 import { ClipboardList, TriangleAlert, ScanLine } from 'lucide-react-native';
 import { localeForLanguage, useLanguage } from '@/i18n';
+import {
+  enregistrerValeurLocale,
+  lireValeurLocale,
+} from '@/offline/storage';
 
 
 
@@ -140,7 +143,7 @@ export default function HomeScreen() {
 
           setControles(data);
           setError('');
-          await AsyncStorage.setItem(CLE_CONTROLES, JSON.stringify(data));
+          await enregistrerValeurLocale(CLE_CONTROLES, JSON.stringify(data));
           console.log('[ACCUEIL] Liste actualisée après synchronisation :', data.length);
         } catch (e) {
           console.warn('[ACCUEIL] Actualisation après synchronisation échouée :', e);
@@ -229,7 +232,7 @@ export default function HomeScreen() {
         let controlesEnCache: Controle[] = [];
 
         try {
-          const contenu = await AsyncStorage.getItem(CLE_CONTROLES);
+          const contenu = await lireValeurLocale(CLE_CONTROLES);
           if (contenu) {
             controlesEnCache = JSON.parse(contenu) as Controle[];
             if (actif) setControles(controlesEnCache);
@@ -258,7 +261,7 @@ export default function HomeScreen() {
           setError('');
 
           try {
-            await AsyncStorage.setItem(CLE_CONTROLES, JSON.stringify(data));
+            await enregistrerValeurLocale(CLE_CONTROLES, JSON.stringify(data));
           } catch (e) {
             console.warn('Impossible de sauvegarder les contrôles localement.', e);
           }

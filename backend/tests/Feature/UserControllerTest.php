@@ -2,6 +2,7 @@
 
 use App\Models\Role;
 use App\Models\User;
+use Illuminate\Support\Facades\Hash;
 
 test('user list is ordered alphabetically by name', function () {
     Role::create([
@@ -216,4 +217,44 @@ test('administrator receives a clear French message when the password is too sho
     $this->assertDatabaseMissing('users', [
         'email' => 'jean.short-password@example.test',
     ]);
+});
+
+test('administrator cannot change another user password through user management', function () {
+    Role::create([
+        'nom' => 'administrateur',
+        'description' => 'Administrateur pour le test',
+        'is_active' => true,
+    ]);
+
+    $administrator = User::create([
+        'nom' => 'Admin',
+        'prenom' => 'Test',
+        'email' => 'admin-no-password-change@example.test',
+        'password' => 'password',
+        'role' => 'administrateur',
+        'is_active' => true,
+    ]);
+
+    $user = User::create([
+        'nom' => 'Jean',
+        'prenom' => 'Rabe',
+        'email' => 'user-no-password-change@example.test',
+        'password' => 'original-password',
+        'role' => 'responsable_commune',
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($administrator, 'sanctum')
+        ->putJson("/api/users/{$user->id}", [
+            'nom' => 'Jean',
+            'prenom' => 'Rabe',
+            'email' => $user->email,
+            'role' => 'responsable_commune',
+            'password' => 'administrator-password',
+            'password_confirmation' => 'administrator-password',
+        ])
+        ->assertOk();
+
+    expect(Hash::check('original-password', $user->fresh()->password))->toBeTrue();
+    expect(Hash::check('administrator-password', $user->fresh()->password))->toBeFalse();
 });

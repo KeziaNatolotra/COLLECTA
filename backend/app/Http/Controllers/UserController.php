@@ -57,12 +57,7 @@ class UserController extends Controller
     public function update(UpdateUserRequest $request, User $user): JsonResponse
     {
         $data = $request->validated();
-
-        // Si aucun nouveau mot de passe n'est fourni,
-        // on conserve l'ancien.
-        if (empty($data['password'])) {
-            unset($data['password']);
-        }
+        unset($data['password'], $data['password_confirmation']);
 
         $user->update($data);
 

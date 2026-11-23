@@ -13,12 +13,6 @@ import NotificationBell from '@/components/NotificationBell';
 export default function RootLayout() {
   const colorScheme = useColorScheme();
 
-  useEffect(() => {
-    void synchroniserOperations();
-    const arreter = surveillerConnexion();
-    return arreter;
-  }, []);
-
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <LanguageProvider>
@@ -34,7 +28,14 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { t } = useLanguage();
-  const { agent, permissions } = useAuth();
+  const { agent, permissions, loading } = useAuth();
+
+  useEffect(() => {
+    if (loading || !agent) return;
+
+    void synchroniserOperations();
+    return surveillerConnexion();
+  }, [agent?.id, loading]);
 
   return (
     <View style={{ flex: 1, marginTop: 70 }}>

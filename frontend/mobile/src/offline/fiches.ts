@@ -1,4 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  enregistrerValeurLocale,
+  lireValeurLocale,
+} from '@/offline/storage';
 
 const CLE_PREFIXE = '@COLLECTA/fiche:';
 const CLE_LISTE = '@COLLECTA/fiches_synchronisees';
@@ -18,7 +21,7 @@ export async function sauvegarderFiche<T>(
   code: string,
   fiche: T
 ): Promise<void> {
-  await AsyncStorage.setItem(
+  await enregistrerValeurLocale(
     `${CLE_PREFIXE}${code}`,
     JSON.stringify(fiche)
   );
@@ -29,7 +32,7 @@ export async function sauvegarderFiche<T>(
   };
 
   if (donnee.valide && donnee.contribuable) {
-    const contenu = await AsyncStorage.getItem(CLE_LISTE);
+    const contenu = await lireValeurLocale(CLE_LISTE);
     let liste: FicheResume[] = [];
 
     try {
@@ -45,7 +48,7 @@ export async function sauvegarderFiche<T>(
 
     const restantes = liste.filter((f) => f.code !== code);
 
-    await AsyncStorage.setItem(
+    await enregistrerValeurLocale(
       CLE_LISTE,
       JSON.stringify([nouvelleFiche, ...restantes])
     );
@@ -55,7 +58,7 @@ export async function sauvegarderFiche<T>(
 export async function lireFiche<T>(
   code: string
 ): Promise<T | null> {
-  const contenu = await AsyncStorage.getItem(`${CLE_PREFIXE}${code}`);
+  const contenu = await lireValeurLocale(`${CLE_PREFIXE}${code}`);
 
   if (!contenu) return null;
 
@@ -67,7 +70,7 @@ export async function lireFiche<T>(
 }
 
 export async function lireFichesSynchronisees(): Promise<FicheResume[]> {
-  const contenu = await AsyncStorage.getItem(CLE_LISTE);
+  const contenu = await lireValeurLocale(CLE_LISTE);
 
   if (!contenu) return [];
 

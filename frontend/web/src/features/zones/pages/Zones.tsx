@@ -949,7 +949,7 @@ function Zones() {
                     placeholder={
                       activeResource ===
                       "zones"
-                        ? t("Ex. Zone Nord")
+                        ? t("Ex. Zone A")
                         : activeResource ===
                           "marches"
                         ? t("Ex. Marché Analakely")

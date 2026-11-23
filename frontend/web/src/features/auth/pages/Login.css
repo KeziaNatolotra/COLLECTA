@@ -257,6 +257,75 @@
   text-underline-offset: 3px;
 }
 
+.login-forgot-trigger {
+  padding: 0;
+  border: 0;
+  color: #0263e5;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.login-forgot-trigger:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.modal-panel.login-forgot-modal {
+  width: min(100%, 440px);
+  padding: 30px;
+  border-radius: 16px;
+}
+
+.login-forgot-modal .modal-header {
+  margin-bottom: 12px;
+}
+
+.login-forgot-modal .modal-header h2 {
+  margin: 0;
+  color: #202938;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.login-forgot-modal .modal-header button {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 9px;
+  color: #64748b;
+  background: #f1f5f9;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.login-forgot-description {
+  margin: 0 0 18px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.login-forgot-form {
+  gap: 12px;
+}
+
+.login-forgot-success {
+  padding: 13px 15px;
+  border-radius: 10px;
+  color: #166534;
+  background: #ecfdf5;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.login-forgot-error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
 .login-input-wrap {
   min-height: 48px;
   display: flex;

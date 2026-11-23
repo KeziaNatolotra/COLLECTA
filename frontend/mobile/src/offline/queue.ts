@@ -1,4 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  enregistrerValeurLocale,
+  lireValeurLocale,
+} from '@/offline/storage';
 
 const QUEUE_KEY = '@COLLECTA/operations_en_attente';
 
@@ -26,7 +29,7 @@ export type OperationHorsLigne = {
 };
 
 export async function lireFile(): Promise<OperationHorsLigne[]> {
-  const contenu = await AsyncStorage.getItem(QUEUE_KEY);
+  const contenu = await lireValeurLocale(QUEUE_KEY);
   if (!contenu) return [];
   try {
     const operations: unknown = JSON.parse(contenu);
@@ -41,12 +44,12 @@ export async function ajouterOperation(operation: OperationHorsLigne): Promise<v
   const operations = await lireFile();
   if (operations.some((item) => item.id === operation.id)) return;
   operations.push(operation);
-  await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(operations));
+  await enregistrerValeurLocale(QUEUE_KEY, JSON.stringify(operations));
 }
 
 export async function retirerOperation(id: string): Promise<void> {
   const operations = await lireFile();
-  await AsyncStorage.setItem(
+  await enregistrerValeurLocale(
     QUEUE_KEY,
     JSON.stringify(operations.filter((item) => item.id !== id))
   );
@@ -57,7 +60,7 @@ export async function mettreAJourOperation(
   modifications: Partial<OperationHorsLigne>
 ): Promise<void> {
   const operations = await lireFile();
-  await AsyncStorage.setItem(
+  await enregistrerValeurLocale(
     QUEUE_KEY,
     JSON.stringify(operations.map((item) =>
       item.id === id ? { ...item, ...modifications } : item

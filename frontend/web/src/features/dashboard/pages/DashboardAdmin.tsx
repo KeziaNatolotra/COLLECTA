@@ -2148,7 +2148,7 @@ function Dashboard() {
         return "Notifications";
 
       case "rapports":
-        return "Rapports & exports";
+        return "Rapports";
 
       case "audit":
         return "Audit";

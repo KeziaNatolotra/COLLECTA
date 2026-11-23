@@ -74,6 +74,115 @@ test('agent creation stores a dedicated profile linked to its user account', fun
     ]);
 });
 
+test('agent activity returns its controls and collections without other agents records', function () {
+    $manager = municipalUserWithPermissions(['agents.view']);
+    $agentUser = User::create([
+        'nom' => 'Agent',
+        'prenom' => 'Activité',
+        'email' => 'activity-agent@example.test',
+        'password' => 'password',
+        'role' => 'agent_collecteur',
+        'is_active' => true,
+    ]);
+    $agent = Agent::query()->where('user_id', $agentUser->id)->firstOrFail();
+    $otherAgentUser = User::create([
+        'nom' => 'Autre',
+        'prenom' => 'Agent',
+        'email' => 'other-activity-agent@example.test',
+        'password' => 'password',
+        'role' => 'agent_collecteur',
+        'is_active' => true,
+    ]);
+    $otherAgent = Agent::query()->where('user_id', $otherAgentUser->id)->firstOrFail();
+    $taxpayer = User::create([
+        'nom' => 'Rabe',
+        'prenom' => 'Client',
+        'email' => 'activity-taxpayer@example.test',
+        'password' => 'password',
+        'role' => 'contribuables',
+        'is_active' => true,
+    ]);
+    Contribuable::create([
+        'user_id' => $taxpayer->id,
+        'raison_sociale' => 'Épicerie du centre',
+    ]);
+    $periodicite = Periodicite::create([
+        'code' => 'agent-activity-period',
+        'libelle' => 'Mensuelle activité',
+        'frequence' => 'mensuelle',
+        'is_active' => true,
+    ]);
+    $taxe = Taxe::create([
+        'code' => 'AGENT-ACTIVITY-TAX',
+        'libelle' => 'Taxe activité',
+        'nature' => 'taxe',
+        'type_montant' => 'fixe',
+        'montant_fixe' => 100,
+        'periodicite_id' => $periodicite->id,
+        'date_debut' => '2026-01-01',
+        'is_active' => true,
+    ]);
+    $obligation = Obligation::create([
+        'taxe_id' => $taxe->id,
+        'contribuable_id' => $taxpayer->id,
+        'periode_debut' => '2026-01-01',
+        'periode_fin' => '2026-01-31',
+        'date_echeance' => '2026-01-31',
+        'montant_du' => 100,
+        'montant_paye' => 0,
+        'statut' => 'a_payer',
+    ]);
+
+    Controle::create([
+        'client_operation_id' => '00000000-0000-4000-8000-000000000001',
+        'agent_id' => $agent->id,
+        'contribuable_id' => $taxpayer->id,
+        'qr_code' => 'AGENT-ACTIVITY-CODE',
+        'statut' => 'conforme',
+        'observation' => 'Contrôle effectué',
+        'effectue_at' => '2026-01-03 10:00:00',
+    ]);
+    Controle::create([
+        'client_operation_id' => '00000000-0000-4000-8000-000000000002',
+        'agent_id' => $otherAgent->id,
+        'contribuable_id' => $taxpayer->id,
+        'qr_code' => 'OTHER-AGENT-ACTIVITY-CODE',
+        'statut' => 'conforme',
+        'effectue_at' => '2026-01-05 10:00:00',
+    ]);
+    $collection = Paiement::create([
+        'obligation_id' => $obligation->id,
+        'initiateur_id' => $agentUser->id,
+        'montant' => 75,
+        'moyen' => 'mobile_money',
+        'statut' => 'succes',
+    ]);
+    DB::table('paiements')->where('id', $collection->id)->update([
+        'created_at' => '2026-01-04 10:00:00',
+    ]);
+    Paiement::create([
+        'obligation_id' => $obligation->id,
+        'initiateur_id' => $otherAgentUser->id,
+        'montant' => 25,
+        'moyen' => 'mobile_money',
+        'statut' => 'succes',
+    ]);
+
+    $this->actingAs($manager, 'sanctum')
+        ->getJson("/api/agents/{$agent->id}/activity")
+        ->assertOk()
+        ->assertJsonCount(2, 'activities')
+        ->assertJsonPath('activities.0.type', 'collecte')
+        ->assertJsonPath('activities.0.description', 'Taxe activité')
+        ->assertJsonPath('activities.0.contribuable.raison_sociale', 'Épicerie du centre')
+        ->assertJsonPath('activities.1.type', 'controle')
+        ->assertJsonPath('activities.1.description', 'Contrôle effectué')
+        ->assertJsonPath('summary.total_activities', 2)
+        ->assertJsonPath('summary.collectes', 1)
+        ->assertJsonPath('summary.controles', 1)
+        ->assertJsonPath('pagination.has_more_pages', false);
+});
+
 test('profile and notification preference APIs persist changes', function () {
     $user = municipalUserWithPermissions([
         'profile.view',
@@ -144,11 +253,148 @@ test('report endpoints require permission and expose available reports', functio
     $this->actingAs($user, 'sanctum')
         ->getJson('/api/reports')
         ->assertOk()
+        ->assertJsonFragment(['id' => 'revenues'])
         ->assertJsonFragment(['id' => 'obligations']);
 
     $this->actingAs($user, 'sanctum')
         ->getJson('/api/reports/unknown')
         ->assertNotFound();
+});
+
+test('revenue reports filter the selected period and expose tax budgets and creation dates', function () {
+    $user = municipalUserWithPermissions(['rapports.view']);
+    $periodicite = Periodicite::create([
+        'code' => 'revenue-report-period',
+        'libelle' => 'Mensuelle recettes',
+        'frequence' => 'mensuelle',
+        'is_active' => true,
+    ]);
+    $taxe = Taxe::create([
+        'code' => 'REVENUE-REPORT-TAX',
+        'libelle' => 'Taxe du rapport',
+        'nature' => 'taxe',
+        'type_montant' => 'fixe',
+        'montant_fixe' => 100,
+        'periodicite_id' => $periodicite->id,
+        'date_debut' => '2020-01-01',
+        'is_active' => true,
+    ]);
+    DB::table('taxes')->where('id', $taxe->id)->update([
+        'created_at' => '2020-02-03 04:05:06',
+    ]);
+
+    $contribuable = User::create([
+        'nom' => 'Rabe',
+        'prenom' => 'Recette',
+        'email' => 'revenue-report-taxpayer@example.test',
+        'password' => 'password',
+        'role' => 'contribuables',
+        'is_active' => true,
+    ]);
+    $obligation = Obligation::create([
+        'taxe_id' => $taxe->id,
+        'contribuable_id' => $contribuable->id,
+        'periode_debut' => '2026-11-01',
+        'periode_fin' => '2026-11-30',
+        'date_echeance' => '2026-11-30',
+        'montant_du' => 100,
+        'montant_paye' => 25,
+        'statut' => 'partiellement_payee',
+    ]);
+    DB::table('obligations')->where('id', $obligation->id)->update([
+        'created_at' => '2026-11-23 09:00:00',
+    ]);
+    $payment = Paiement::create([
+        'obligation_id' => $obligation->id,
+        'initiateur_id' => $user->id,
+        'montant' => 25,
+        'moyen' => 'mobile_money',
+        'statut' => 'succes',
+    ]);
+    DB::table('paiements')->where('id', $payment->id)->update([
+        'created_at' => '2026-11-23 10:00:00',
+    ]);
+
+    foreach ([
+        ['periode' => ['2026-10-01', '2026-10-31'], 'cree_le' => '2026-11-02 09:00:00', 'montant' => 40, 'encaisse' => 10],
+        ['periode' => ['2025-11-01', '2025-11-30'], 'cree_le' => '2025-11-23 09:00:00', 'montant' => 30, 'encaisse' => 5],
+    ] as $historique) {
+        $obligationHistorique = Obligation::create([
+            'taxe_id' => $taxe->id,
+            'contribuable_id' => $contribuable->id,
+            'periode_debut' => $historique['periode'][0],
+            'periode_fin' => $historique['periode'][1],
+            'date_echeance' => $historique['periode'][1],
+            'montant_du' => $historique['montant'],
+            'montant_paye' => $historique['encaisse'],
+            'statut' => 'partiellement_payee',
+        ]);
+        DB::table('obligations')->where('id', $obligationHistorique->id)->update([
+            'created_at' => $historique['cree_le'],
+        ]);
+        $paiementHistorique = Paiement::create([
+            'obligation_id' => $obligationHistorique->id,
+            'initiateur_id' => $user->id,
+            'montant' => $historique['encaisse'],
+            'moyen' => 'mobile_money',
+            'statut' => 'succes',
+        ]);
+        DB::table('paiements')->where('id', $paiementHistorique->id)->update([
+            'created_at' => $historique['cree_le'],
+        ]);
+    }
+
+    $obligationDateOnly = Obligation::create([
+        'taxe_id' => $taxe->id,
+        'contribuable_id' => $contribuable->id,
+        'periode_debut' => '2026-11-23',
+        'periode_fin' => '2026-11-23',
+        'date_echeance' => '2026-11-23',
+        'montant_du' => 10,
+        'montant_paye' => 0,
+        'statut' => 'a_payer',
+    ]);
+    DB::table('obligations')->where('id', $obligationDateOnly->id)->update([
+        'created_at' => '2024-01-01 09:00:00',
+    ]);
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson('/api/reports/revenues?period=day&date=2026-11-23')
+        ->assertOk()
+        ->assertJsonPath('data.0.code', 'REVENUE-REPORT-TAX')
+        ->assertJsonPath('data.0.budget_previsionnel', '100.00')
+        ->assertJsonPath('data.0.recettes_encaissees', '25.00');
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson('/api/reports/revenues?period=month&date=2026-11-15')
+        ->assertOk()
+        ->assertJsonPath('data.0.budget_previsionnel', '140.00')
+        ->assertJsonPath('data.0.recettes_encaissees', '35.00');
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson('/api/reports/revenues?period=year&date=2026-01-01')
+        ->assertOk()
+        ->assertJsonPath('data.0.budget_previsionnel', '140.00')
+        ->assertJsonPath('data.0.recettes_encaissees', '35.00');
+
+    $obligationsResponse = $this->actingAs($user, 'sanctum')
+        ->getJson('/api/reports/obligations?period=day&date=2026-11-23');
+    $obligationsResponse
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.montant_du', '10.00');
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson('/api/reports/taxes')
+        ->assertOk()
+        ->assertJsonPath('data.0.created_at', '2020-02-03 04:05:06')
+        ->assertJsonPath('data.0.budget_previsionnel', '180.00')
+        ->assertJsonPath('data.0.recettes_encaissees', '40.00');
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson('/api/reports/revenues?period=day&date=23-11-2026')
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('date');
 });
 
 test('tax changes are recorded and returned by the tax history API', function () {
@@ -906,12 +1152,19 @@ test('communal staff can generate a QR code and read tax details only through th
         'nom' => 'Commerçant',
         'description' => 'Contribuable commerçant',
     ]);
+    $zone = Zone::create(['nom' => 'Zone Centrale']);
+    $fokontany = Fokontany::create(['nom' => 'Fokontany Analakely']);
+    $marche = Marche::create(['nom' => 'Marché Municipal']);
     $profile = Contribuable::create([
         'user_id' => $taxpayer->id,
         'reference' => 'CLT-QR-PRIVATE',
         'cin' => 'CIN-PRIVATE-123',
         'activite' => 'Commerce ambulant',
         'contribuables_type_id' => $type->id,
+        'zone_id' => $zone->id,
+        'fokontany_id' => $fokontany->id,
+        'marche_id' => $marche->id,
+        'emplacement' => 'Bloc B, emplacement 12',
         'statut' => 'actif',
     ]);
     $periodicite = Periodicite::create([
@@ -955,6 +1208,10 @@ test('communal staff can generate a QR code and read tax details only through th
         ->assertJsonPath('contribuable.nom', 'Rakoto')
         ->assertJsonPath('contribuable.id', $taxpayer->id)
         ->assertJsonPath('contribuable.activite', 'Commerce ambulant')
+        ->assertJsonPath('contribuable.zone', 'Zone Centrale')
+        ->assertJsonPath('contribuable.fokontany', 'Fokontany Analakely')
+        ->assertJsonPath('contribuable.marche', 'Marché Municipal')
+        ->assertJsonPath('contribuable.emplacement', 'Bloc B, emplacement 12')
         ->assertJsonPath('taxes.0.libelle', 'Taxe communale')
         ->assertJsonPath('taxes.0.id', $obligation->id)
         ->assertJsonPath('taxes.0.periode_debut', '2026-10-01')

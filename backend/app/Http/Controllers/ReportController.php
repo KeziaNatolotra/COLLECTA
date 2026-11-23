@@ -9,6 +9,7 @@ use App\Models\Obligation;
 use App\Models\Paiement;
 use App\Models\Taxe;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -16,6 +17,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ReportController extends Controller
 {
     private const REPORTS = [
+        'revenues' => 'État des recettes',
         'taxpayers' => 'Contribuables',
         'obligations' => 'Obligations fiscales (hors paiements)',
         'payments' => 'Paiements et transactions Mobile Money',
@@ -82,6 +84,25 @@ class ReportController extends Controller
     {
         abort_unless(array_key_exists($report, self::REPORTS), 404);
 
+        $filters = $request->validate([
+            'period' => ['sometimes', 'in:day,month,year'],
+            'date' => ['required_with:period', 'date_format:Y-m-d'],
+        ]);
+        $periodRange = null;
+        if (isset($filters['period'])) {
+            $date = CarbonImmutable::createFromFormat('!Y-m-d', $filters['date']);
+            $periodRange = match ($filters['period']) {
+                'day' => [$date->startOfDay(), $date->endOfDay()],
+                'month' => [$date->startOfMonth()->startOfDay(), $date->endOfMonth()->endOfDay()],
+                'year' => [$date->startOfYear()->startOfDay(), $date->endOfYear()->endOfDay()],
+            };
+        }
+
+        $periodMonth = $request->integer('month');
+        $periodMonth = $periodMonth >= 1 && $periodMonth <= 12 ? $periodMonth : null;
+        $periodYear = $request->integer('year');
+        $periodYear = $periodYear >= 2000 && $periodYear <= 2100 ? $periodYear : null;
+
         $agentZoneIds = null;
         if ($request->user()->role === 'agent_collecteur') {
             $agent = $request->user()->agent;
@@ -90,9 +111,11 @@ class ReportController extends Controller
         }
 
         return match ($report) {
+            'revenues' => $this->taxReportRows($request, $periodRange, $agentZoneIds, false),
             'taxpayers' => User::query()
                 ->where('role', 'contribuables')
                 ->with('contribuable.contribuableType', 'contribuable.zone', 'contribuable.marche')
+                ->when($periodRange !== null, fn ($query) => $query->whereBetween('created_at', $periodRange))
                 ->when($agentZoneIds !== null, fn ($query) => $query->whereHas(
                     'contribuable',
                     fn ($profile) => $profile->whereIn('zone_id', $agentZoneIds)
@@ -106,9 +129,22 @@ class ReportController extends Controller
                     'zone' => $user->contribuable?->zone?->nom,
                     'marche' => $user->contribuable?->marche?->nom,
                     'statut' => $user->contribuable?->statut,
+                    'created_at' => $user->created_at?->toDateTimeString(),
                 ]),
             'obligations' => Obligation::query()
                 ->with(['taxe:id,libelle', 'contribuable:id,nom,prenom'])
+                ->when(
+                    $periodRange !== null,
+                    fn ($query) => $query
+                        ->whereDate('periode_debut', '>=', $periodRange[0]->toDateString())
+                        ->whereDate('periode_debut', '<=', $periodRange[1]->toDateString())
+                )
+                ->when(
+                    $periodMonth !== null,
+                    fn ($query) => $query
+                        ->whereMonth('periode_debut', $periodMonth)
+                        ->when($periodYear !== null, fn ($yearQuery) => $yearQuery->whereYear('periode_debut', $periodYear))
+                )
                 ->when($agentZoneIds !== null, fn ($query) => $query->whereHas(
                     'contribuable.contribuable',
                     fn ($profile) => $profile->whereIn('zone_id', $agentZoneIds)
@@ -123,6 +159,7 @@ class ReportController extends Controller
                     'echeance' => $obligation->date_echeance?->toDateString(),
                     'montant_du' => $obligation->montant_du,
                     'statut' => $obligation->statut,
+                    'created_at' => $obligation->created_at?->toDateTimeString(),
                 ]),
             'payments' => Paiement::query()
                 ->with([
@@ -131,6 +168,13 @@ class ReportController extends Controller
                     'transaction',
                     'recu',
                 ])
+                ->when(
+                    $periodMonth !== null,
+                    fn ($query) => $query
+                        ->whereMonth('created_at', $periodMonth)
+                        ->when($periodYear !== null, fn ($yearQuery) => $yearQuery->whereYear('created_at', $periodYear))
+                )
+                ->when($periodRange !== null, fn ($query) => $query->whereBetween('created_at', $periodRange))
                 ->when(
                     $request->user()->role === 'agent_collecteur',
                     fn ($query) => $query->where('initiateur_id', $request->user()->id)
@@ -154,6 +198,18 @@ class ReportController extends Controller
                 ]),
             'late-taxpayers' => Obligation::query()
                 ->with(['taxe:id,libelle', 'contribuable:id,nom,prenom'])
+                ->when(
+                    $periodMonth !== null,
+                    fn ($query) => $query
+                        ->whereMonth('date_echeance', $periodMonth)
+                        ->when($periodYear !== null, fn ($yearQuery) => $yearQuery->whereYear('date_echeance', $periodYear))
+                )
+                ->when(
+                    $periodRange !== null,
+                    fn ($query) => $query
+                        ->whereDate('date_echeance', '>=', $periodRange[0]->toDateString())
+                        ->whereDate('date_echeance', '<=', $periodRange[1]->toDateString())
+                )
                 ->when($agentZoneIds !== null, fn ($query) => $query->whereHas(
                     'contribuable.contribuable',
                     fn ($profile) => $profile->whereIn('zone_id', $agentZoneIds)
@@ -168,37 +224,18 @@ class ReportController extends Controller
                     'echeance' => $obligation->date_echeance?->toDateString(),
                     'montant_du' => $obligation->montant_du,
                     'statut' => $obligation->statut,
+                    'created_at' => $obligation->created_at?->toDateTimeString(),
                 ]),
-            'taxes' => Taxe::query()
-                ->with('periodicite:id,libelle,frequence')
-                ->orderBy('libelle')
-                ->get([
-                    'id',
-                    'code',
-                    'libelle',
-                    'nature',
-                    'type_montant',
-                    'montant_fixe',
-                    'regle_calcul',
-                    'base_calcul',
-                    'tarif_unitaire',
-                    'periodicite_id',
-                    'is_active',
-                ])
-                ->map(fn (Taxe $taxe) => [
-                    'code' => $taxe->code,
-                    'libelle' => $taxe->libelle,
-                    'nature' => $taxe->nature,
-                    'montant_fixe' => $taxe->montant_fixe,
-                    'regle_calcul' => $taxe->regle_calcul,
-                    'base_calcul' => $taxe->base_calcul,
-                    'tarif_unitaire' => $taxe->tarif_unitaire,
-                    'periodicite' => $taxe->periodicite?->libelle,
-                    'frequence' => $taxe->periodicite?->frequence,
-                    'actif' => $taxe->is_active,
-                ]),
+            'taxes' => $this->taxReportRows($request, $periodRange, $agentZoneIds, true),
             'controls' => Controle::query()
                 ->with(['agent.user:id,nom,prenom', 'contribuable:id,nom,prenom'])
+                ->when(
+                    $periodMonth !== null,
+                    fn ($query) => $query
+                        ->whereMonth('effectue_at', $periodMonth)
+                        ->when($periodYear !== null, fn ($yearQuery) => $yearQuery->whereYear('effectue_at', $periodYear))
+                )
+                ->when($periodRange !== null, fn ($query) => $query->whereBetween('effectue_at', $periodRange))
                 ->when(
                     $agentZoneIds !== null,
                     fn ($query) => $query->where('agent_id', $request->user()->agent?->id)
@@ -211,14 +248,19 @@ class ReportController extends Controller
                     'contribuable' => trim(($controle->contribuable?->nom ?? '').' '.($controle->contribuable?->prenom ?? '')),
                     'statut' => $controle->statut,
                     'observation' => $controle->observation,
+                    'created_at' => $controle->created_at?->toDateTimeString(),
                 ]),
             'agents' => Agent::query()
                 ->whereHas('user', fn ($query) => $query->where('role', 'agent_collecteur'))
+                ->when($periodRange !== null, fn ($query) => $query->whereHas(
+                    'user',
+                    fn ($userQuery) => $userQuery->whereBetween('created_at', $periodRange)
+                ))
                 ->when(
                     $agentZoneIds !== null,
                     fn ($query) => $query->where('user_id', $request->user()->id)
                 )
-                ->with(['user:id,nom,prenom,email,is_active'])
+                ->with(['user:id,nom,prenom,email,is_active,created_at'])
                 ->withCount('controles')
                 ->get()
                 ->sortBy('nom')
@@ -228,6 +270,7 @@ class ReportController extends Controller
                     'email' => $agent->email,
                     'actif' => $agent->is_active,
                     'nombre_controles' => $agent->controles_count,
+                    'created_at' => $agent->user?->created_at?->toDateTimeString(),
                 ]),
             'zones' => User::query()
                 ->where('role', 'contribuables')
@@ -236,16 +279,25 @@ class ReportController extends Controller
                     'contribuable',
                     fn ($profile) => $profile->whereIn('zone_id', $agentZoneIds)
                 ))
+                ->when($periodRange !== null, fn ($query) => $query->whereBetween('created_at', $periodRange))
                 ->with('contribuable.zone')
                 ->get()
                 ->groupBy(fn (User $user) => $user->contribuable?->zone?->nom ?? 'Sans zone')
                 ->map(fn (Collection $users, string $zone) => [
                     'zone' => $zone,
                     'contribuables' => $users->count(),
+                    'created_at' => $users->pluck('created_at')->filter()->min()?->toDateTimeString(),
                 ])
                 ->values(),
             'audit' => AuditLog::query()
                 ->with('actor:id,nom,prenom')
+                ->when(
+                    $periodMonth !== null,
+                    fn ($query) => $query
+                        ->whereMonth('created_at', $periodMonth)
+                        ->when($periodYear !== null, fn ($yearQuery) => $yearQuery->whereYear('created_at', $periodYear))
+                )
+                ->when($periodRange !== null, fn ($query) => $query->whereBetween('created_at', $periodRange))
                 ->orderByDesc('created_at')
                 ->get()
                 ->map(fn (AuditLog $log) => [
@@ -255,6 +307,94 @@ class ReportController extends Controller
                     'description' => $log->description,
                 ]),
         };
+    }
+
+    private function taxReportRows(
+        Request $request,
+        ?array $periodRange,
+        ?Collection $agentZoneIds,
+        bool $filterTaxCreationDate,
+    ): Collection {
+        $obligationConstraints = fn ($query) => $query
+            ->when(
+                $periodRange !== null,
+                fn ($obligations) => $obligations->whereBetween('created_at', $periodRange)
+            )
+            ->when(
+                $agentZoneIds !== null,
+                fn ($obligations) => $obligations->whereHas(
+                    'contribuable.contribuable',
+                    fn ($profile) => $profile->whereIn('zone_id', $agentZoneIds)
+                )
+            );
+
+        $taxes = Taxe::query()
+            ->with('periodicite:id,libelle,frequence')
+            ->withSum(['obligations as budget_previsionnel' => $obligationConstraints], 'montant_du')
+            ->when(
+                $filterTaxCreationDate && $periodRange !== null,
+                fn ($query) => $query->whereBetween('created_at', $periodRange)
+            )
+            ->orderBy('libelle')
+            ->get([
+                'id',
+                'code',
+                'libelle',
+                'nature',
+                'type_montant',
+                'montant_fixe',
+                'regle_calcul',
+                'base_calcul',
+                'tarif_unitaire',
+                'periodicite_id',
+                'is_active',
+                'created_at',
+            ]);
+
+        $recettesByTaxe = Paiement::query()
+            ->join('obligations', 'paiements.obligation_id', '=', 'obligations.id')
+            ->where('paiements.statut', 'succes')
+            ->when(
+                $periodRange !== null,
+                fn ($query) => $query->whereBetween('paiements.created_at', $periodRange)
+            )
+            ->when(
+                $agentZoneIds !== null,
+                fn ($query) => $query
+                    ->where('paiements.initiateur_id', $request->user()->id)
+                    ->whereHas(
+                        'obligation.contribuable.contribuable',
+                        fn ($profile) => $profile->whereIn('zone_id', $agentZoneIds)
+                    )
+            )
+            ->groupBy('obligations.taxe_id')
+            ->selectRaw('obligations.taxe_id, SUM(paiements.montant) AS total')
+            ->pluck('total', 'obligations.taxe_id');
+
+        return $taxes->map(fn (Taxe $taxe) => [
+            'id' => $taxe->id,
+            'code' => $taxe->code,
+            'libelle' => $taxe->libelle,
+            'nature' => $taxe->nature,
+            'type_montant' => $taxe->type_montant,
+            'montant_fixe' => $taxe->montant_fixe,
+            'regle_calcul' => $taxe->regle_calcul,
+            'base_calcul' => $taxe->base_calcul,
+            'tarif_unitaire' => $taxe->tarif_unitaire,
+            'budget_previsionnel' => $this->decimalString($taxe->budget_previsionnel),
+            'recettes_encaissees' => $this->decimalString($recettesByTaxe->get($taxe->id)),
+            'periodicite' => $taxe->periodicite?->libelle,
+            'frequence' => $taxe->periodicite?->frequence,
+            'actif' => $taxe->is_active,
+            'created_at' => $taxe->created_at?->toDateTimeString(),
+        ])->values();
+    }
+
+    private function decimalString(mixed $amount): string
+    {
+        [$integer, $fraction] = array_pad(explode('.', (string) ($amount ?? '0'), 2), 2, '');
+
+        return $integer.'.'.str_pad(substr($fraction, 0, 2), 2, '0');
     }
 
     private function csvSafe(mixed $value): string

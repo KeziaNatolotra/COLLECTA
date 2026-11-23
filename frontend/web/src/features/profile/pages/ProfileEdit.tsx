@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
-import { AtSign, UserRound } from "lucide-react";
+import { AtSign, KeyRound, UserRound } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Modal from "@/components/ui/Modal";
 import api from "@/services/api";
@@ -18,6 +18,9 @@ export default function ProfileEdit() {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const [form, setForm] = useState<ProfileForm>({ nom: "", prenom: "", email: "" });
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [password, setPassword] = useState("");
+  const [passwordConfirmation, setPasswordConfirmation] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -59,6 +62,24 @@ export default function ProfileEdit() {
     setError("");
 
     try {
+      if (password || passwordConfirmation || currentPassword) {
+        if (!currentPassword || !password || !passwordConfirmation) {
+          throw new Error(t("Veuillez renseigner tous les champs du mot de passe."));
+        }
+        if (password !== passwordConfirmation) {
+          throw new Error(t("Les mots de passe ne correspondent pas."));
+        }
+
+        await api.put("/api/change-password", {
+          current_password: currentPassword,
+          password,
+          password_confirmation: passwordConfirmation,
+        });
+        setCurrentPassword("");
+        setPassword("");
+        setPasswordConfirmation("");
+      }
+
       const response = await api.put("/api/profile", form);
       if (response.data?.pending_approval) {
         void notify.info(t("Modification soumise"), response.data.message);
@@ -68,8 +89,15 @@ export default function ProfileEdit() {
       navigate("/profile");
     } catch (caughtError: unknown) {
       const message = axios.isAxiosError(caughtError)
-        ? caughtError.response?.data?.message ?? t("Impossible d'enregistrer le profil.")
-        : t("Impossible d'enregistrer le profil.");
+          ? Object.values(caughtError.response?.data?.errors ?? {})
+              .flat()
+              .filter((value): value is string => typeof value === "string")
+              .join(" ") ||
+            caughtError.response?.data?.message ||
+            t("Impossible d'enregistrer le profil.")
+        : caughtError instanceof Error
+          ? caughtError.message
+          : t("Impossible d'enregistrer le profil.");
 
       setError(message);
       notify.error(t("Mise à jour impossible"), message);
@@ -135,6 +163,47 @@ export default function ProfileEdit() {
                     required
                     value={form.email}
                     onChange={(event) => setForm({ ...form, email: event.target.value })}
+                  />
+                </span>
+              </label>
+
+              <label className="profile-edit-field profile-edit-field-full">
+                <span>{t("Mot de passe actuel")}</span>
+                <span className="profile-edit-input-wrap">
+                  <KeyRound size={17} aria-hidden="true" />
+                  <input
+                    autoComplete="current-password"
+                    type="password"
+                    value={currentPassword}
+                    onChange={(event) => setCurrentPassword(event.target.value)}
+                  />
+                </span>
+              </label>
+
+              <label className="profile-edit-field">
+                <span>{t("Nouveau mot de passe")}</span>
+                <span className="profile-edit-input-wrap">
+                  <KeyRound size={17} aria-hidden="true" />
+                  <input
+                    autoComplete="new-password"
+                    type="password"
+                    minLength={8}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                </span>
+              </label>
+
+              <label className="profile-edit-field">
+                <span>{t("Confirmer le mot de passe")}</span>
+                <span className="profile-edit-input-wrap">
+                  <KeyRound size={17} aria-hidden="true" />
+                  <input
+                    autoComplete="new-password"
+                    type="password"
+                    minLength={8}
+                    value={passwordConfirmation}
+                    onChange={(event) => setPasswordConfirmation(event.target.value)}
                   />
                 </span>
               </label>

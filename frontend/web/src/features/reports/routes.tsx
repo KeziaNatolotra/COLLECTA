@@ -2,6 +2,7 @@ import { lazy } from "react";
 import type { RouteObject } from "react-router-dom";
 const Report = lazy(() => import("./pages/Report"));
 const RevenueReport = lazy(() => import("./pages/RevenueReport"));
+const RevenueStateReport = lazy(() => import("./pages/RevenueStateReport"));
 const TaxpayerReport = lazy(() => import("./pages/TaxpayerReport"));
 const LateTaxpayerReport = lazy(() => import("./pages/LateTaxpayerReport"));
 const ControlReport = lazy(() => import("./pages/ControlReport"));
@@ -14,6 +15,7 @@ const PaymentReport = lazy(() => import("./pages/PaymentReport"));
 export const reportsRoutes: RouteObject[] = [
   { path: "/rapports", element: <Report /> },
   { path: "/rapports/recettes", element: <RevenueReport /> },
+  { path: "/rapports/etat-recettes", element: <RevenueStateReport /> },
   { path: "/rapports/contribuables", element: <TaxpayerReport /> },
   { path: "/rapports/retards", element: <LateTaxpayerReport /> },
   { path: "/rapports/controles", element: <ControlReport /> },

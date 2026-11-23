@@ -6,9 +6,14 @@ const UserDetail = lazy(() => import("./pages/UserDetail"));
 const UserEdit = lazy(() => import("./pages/UserEdit"));
 const UserPermissions = lazy(() => import("./pages/UserPermissions"));
 const UserActivity = lazy(() => import("./pages/UserActivity"));
+const PasswordResetRequests = lazy(() => import("./pages/PasswordResetRequests"));
 
 /** Routes protégées (rendues dans AppLayout). */
 export const usersRoutes: RouteObject[] = [
+  {
+    path: "/password-reset-requests",
+    element: <PasswordResetRequests />,
+  },
   {
     path: "/users",
     element: <User />,

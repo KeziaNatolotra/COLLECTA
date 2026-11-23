@@ -3,6 +3,7 @@ import axios from "axios";
 import { useNavigate, useParams } from "react-router-dom";
 import Modal from "@/components/ui/Modal";
 import PageStatistics from "@/components/ui/PageStatistics";
+import PaginationControls from "@/components/ui/PaginationControls";
 import api from "@/services/api";
 import "@/features/users/pages/UserModals.css";
 import "./Agent.css";
@@ -10,11 +11,29 @@ import { localeForLanguage, useLanguage } from "@/i18n/LanguageProvider";
 
 interface Activity {
   id: number;
-  type: string;
-  montant?: number | string;
+  type: "collecte" | "controle";
+  montant: number | string | null;
   date: string;
-  contribuable?: { raison_sociale: string };
-  description?: string;
+  contribuable?: {
+    raison_sociale?: string | null;
+    nom?: string | null;
+    prenom?: string | null;
+  };
+  description?: string | null;
+  statut: string;
+}
+
+interface ActivityResponse {
+  activities: Activity[];
+  summary: {
+    total_activities: number;
+    collectes: number;
+    controles: number;
+  };
+  pagination: {
+    current_page: number;
+    has_more_pages: boolean;
+  };
 }
 
 export default function AgentActivity() {
@@ -22,8 +41,16 @@ export default function AgentActivity() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [activities, setActivities] = useState<Activity[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [summary, setSummary] = useState<ActivityResponse["summary"]>({
+    total_activities: 0,
+    collectes: 0,
+    controles: 0,
+  });
+  const [page, setPage] = useState(1);
+  const [hasMorePages, setHasMorePages] = useState(false);
+  const [loadedPage, setLoadedPage] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const loading = loadedPage !== page;
 
   const closeModal = () => navigate(id ? `/agents/${id}` : "/agents");
 
@@ -32,26 +59,30 @@ export default function AgentActivity() {
 
     let active = true;
     api
-      .get(`/api/agents/${encodeURIComponent(id)}/activity`)
+      .get<ActivityResponse>(`/api/agents/${encodeURIComponent(id)}/activity`, { params: { page } })
       .then((response) => {
-        if (active) setActivities(response.data.activities ?? []);
+        if (!active) return;
+        setActivities(response.data.activities);
+        setSummary(response.data.summary);
+        setHasMorePages(response.data.pagination.has_more_pages);
+        setError("");
+        setLoadedPage(page);
       })
       .catch((caughtError: unknown) => {
         if (!active) return;
+        setActivities([]);
         setError(
           axios.isAxiosError(caughtError)
             ? caughtError.response?.data?.message ?? t("Impossible de charger l'activité de l'agent.")
             : t("Impossible de charger l'activité de l'agent."),
         );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        setLoadedPage(page);
       });
 
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, page, t]);
 
   const formatDate = (date: string) =>
     new Date(date).toLocaleString(localeForLanguage(language));
@@ -85,15 +116,9 @@ export default function AgentActivity() {
           <>
             <PageStatistics
               items={[
-                { label: "Total activités", value: activities.length },
-                {
-                  label: "Collectes",
-                  value: activities.filter((activity) => activity.type === "collecte").length,
-                },
-                {
-                  label: "Contrôles",
-                  value: activities.filter((activity) => activity.type === "controle").length,
-                },
+                { label: "Total activités", value: summary.total_activities },
+                { label: "Collectes", value: summary.collectes },
+                { label: "Contrôles", value: summary.controles },
               ]}
             />
 
@@ -112,20 +137,36 @@ export default function AgentActivity() {
                   </thead>
                   <tbody>
                     {activities.map((activity) => (
-                      <tr key={activity.id}>
+                      <tr key={`${activity.type}-${activity.id}`}>
                         <td>{formatDate(activity.date)}</td>
-                        <td>{activity.type}</td>
-                        <td>{activity.contribuable?.raison_sociale ?? "—"}</td>
+                        <td>{t(activity.type === "collecte" ? "Collecte" : "Contrôle")}</td>
                         <td>
-                          {activity.montant
+                          {activity.contribuable?.raison_sociale ||
+                            `${activity.contribuable?.prenom ?? ""} ${activity.contribuable?.nom ?? ""}`.trim() ||
+                            "—"}
+                        </td>
+                        <td>
+                          {activity.montant != null
                             ? `${activity.montant} Ar`
-                            : activity.description ?? "—"}
+                            : null}
+                          {activity.description && <span className="agent-activity-description">{activity.description}</span>}
+                          {activity.statut && <span className="agent-activity-status">{t(activity.statut)}</span>}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+            )}
+            {activities.length > 0 && (
+              <PaginationControls
+                page={page}
+                hasNextPage={hasMorePages}
+                onPageChange={(nextPage) => {
+                  setError("");
+                  setPage(nextPage);
+                }}
+              />
             )}
           </>
         ) : null}

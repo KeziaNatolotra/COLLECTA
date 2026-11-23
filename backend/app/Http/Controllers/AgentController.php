@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Agent;
 use App\Models\AuditLog;
 use App\Models\Controle;
+use App\Models\Paiement;
 use App\Models\User;
 use App\Support\ApiPagination;
 use Illuminate\Http\Request;
@@ -171,13 +172,83 @@ class AgentController extends Controller
             abort(404);
         }
 
-        $activity = Controle::query()
-            ->with('contribuable.contribuable')
-            ->where('agent_id', $agent->id)
-            ->orderByDesc('effectue_at')
+        $request->validate([
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+
+        $controls = DB::table('controles')
+            ->leftJoin('users as control_users', 'control_users.id', '=', 'controles.contribuable_id')
+            ->leftJoin('contribuables as control_profiles', 'control_profiles.user_id', '=', 'control_users.id')
+            ->where('controles.agent_id', $agent->id)
+            ->select([
+                'controles.id',
+                'controles.effectue_at as date',
+                'controles.statut',
+                'controles.observation as description',
+                'control_profiles.raison_sociale as contribuable_raison_sociale',
+                'control_users.nom as contribuable_nom',
+                'control_users.prenom as contribuable_prenom',
+            ])
+            ->selectRaw('? as type, NULL as montant', ['controle']);
+
+        $collections = DB::table('paiements')
+            ->join('obligations', 'obligations.id', '=', 'paiements.obligation_id')
+            ->leftJoin('users as collection_users', 'collection_users.id', '=', 'obligations.contribuable_id')
+            ->leftJoin('contribuables as collection_profiles', 'collection_profiles.user_id', '=', 'collection_users.id')
+            ->leftJoin('taxes as collection_taxes', 'collection_taxes.id', '=', 'obligations.taxe_id')
+            ->where('paiements.initiateur_id', $agent->user_id)
+            ->select([
+                'paiements.id',
+                'paiements.created_at as date',
+                'paiements.statut',
+                'collection_taxes.libelle as description',
+                'collection_profiles.raison_sociale as contribuable_raison_sociale',
+                'collection_users.nom as contribuable_nom',
+                'collection_users.prenom as contribuable_prenom',
+            ])
+            ->selectRaw('? as type, paiements.montant as montant', ['collecte']);
+
+        $activities = DB::query()
+            ->fromSub($controls->unionAll($collections), 'agent_activities')
+            ->select('agent_activities.*')
+            ->orderByDesc('agent_activities.date')
+            ->orderByDesc('agent_activities.id')
+            ->orderBy('agent_activities.type')
             ->simplePaginate(ApiPagination::PER_PAGE);
 
-        return response()->json($activity);
+        $controlCount = Controle::query()
+            ->where('agent_id', $agent->id)
+            ->count();
+        $collectionCount = Paiement::query()
+            ->where('initiateur_id', $agent->user_id)
+            ->count();
+
+        return response()->json([
+            'activities' => collect($activities->items())
+                ->map(static fn (object $activity): array => [
+                    'id' => (int) $activity->id,
+                    'type' => $activity->type,
+                    'montant' => $activity->montant,
+                    'date' => $activity->date,
+                    'contribuable' => [
+                        'raison_sociale' => $activity->contribuable_raison_sociale,
+                        'nom' => $activity->contribuable_nom,
+                        'prenom' => $activity->contribuable_prenom,
+                    ],
+                    'description' => $activity->description,
+                    'statut' => $activity->statut,
+                ])
+                ->values(),
+            'summary' => [
+                'total_activities' => $controlCount + $collectionCount,
+                'collectes' => $collectionCount,
+                'controles' => $controlCount,
+            ],
+            'pagination' => [
+                'current_page' => $activities->currentPage(),
+                'has_more_pages' => $activities->hasMorePages(),
+            ],
+        ]);
     }
 
     private function ensureAgent(Agent $agent): void

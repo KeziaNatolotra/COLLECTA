@@ -19,6 +19,7 @@ use App\Http\Controllers\MockMobileMoneyController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ObligationController;
 use App\Http\Controllers\PaiementController;
+use App\Http\Controllers\PasswordResetRequestController;
 use App\Http\Controllers\PeriodiciteController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ProfileController;
@@ -178,6 +179,16 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
     Route::middleware('administrateur')->group(function () {
 
+        Route::get('/password-reset-requests', [PasswordResetRequestController::class, 'index']);
+        Route::post('/password-reset-requests/{passwordResetRequest}/approve', [
+            PasswordResetRequestController::class,
+            'approve',
+        ]);
+        Route::post('/password-reset-requests/{passwordResetRequest}/reject', [
+            PasswordResetRequestController::class,
+            'reject',
+        ]);
+
         Route::get('/users', [
             UserController::class,
             'index',
@@ -248,12 +259,6 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         |--------------------------------------------------------------------------
         */
 
-        Route::apiResource('zones', ZoneController::class)
-            ->except(['index']);
-
-        Route::apiResource('marches', MarcheController::class)
-            ->except(['index']);
-
         Route::apiResource('fokontany', FokontanyController::class)
             ->except(['index']);
 
@@ -262,6 +267,28 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             ContribuableTypeController::class
         )->except(['index', 'store']);
     });
+
+    Route::post('/zones', [ZoneController::class, 'store'])
+        ->middleware('permission:zones.create');
+    Route::get('/zones/{id}', [ZoneController::class, 'show'])
+        ->middleware('permission:zones.view');
+    Route::put('/zones/{id}', [ZoneController::class, 'update'])
+        ->middleware('permission:zones.edit');
+    Route::patch('/zones/{id}', [ZoneController::class, 'update'])
+        ->middleware('permission:zones.edit');
+    Route::delete('/zones/{id}', [ZoneController::class, 'destroy'])
+        ->middleware('permission:zones.deactivate');
+
+    Route::post('/marches', [MarcheController::class, 'store'])
+        ->middleware('permission:marches.create');
+    Route::get('/marches/{id}', [MarcheController::class, 'show'])
+        ->middleware('permission:marches.view');
+    Route::put('/marches/{id}', [MarcheController::class, 'update'])
+        ->middleware('permission:marches.edit');
+    Route::patch('/marches/{id}', [MarcheController::class, 'update'])
+        ->middleware('permission:marches.edit');
+    Route::delete('/marches/{id}', [MarcheController::class, 'destroy'])
+        ->middleware('permission:marches.deactivate');
 
     /*
     |--------------------------------------------------------------------------
@@ -511,7 +538,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
     Route::get('/transactions', [TransactionController::class, 'index'])
         ->middleware('permission:transactions.view');
-        
+
     Route::get('/paiements', [PaiementController::class, 'index'])
         ->middleware('permission:paiements.view');
     Route::get('/collectes/obligations', [PaiementController::class, 'collectableObligations'])

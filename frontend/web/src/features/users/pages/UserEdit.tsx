@@ -151,26 +151,6 @@ function UserEdit() {
                 </label>
 
                 <label className="user-modal-field">
-                  <span>{t("Nouveau mot de passe")}</span>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder={t("Laisser vide pour conserver l’actuel")}
-                  />
-                </label>
-
-                <label className="user-modal-field">
-                  <span>{t("Confirmer le mot de passe")}</span>
-                  <input
-                    type="password"
-                    value={passwordConfirmation}
-                    onChange={(event) => setPasswordConfirmation(event.target.value)}
-                    placeholder={t("Retapez le mot de passe")}
-                  />
-                </label>
-
-                <label className="user-modal-field">
                   <span>{t("Rôle")} <b>*</b></span>
                   <select value={role} onChange={(event) => setRole(event.target.value)} required>
                     <option value="administrateur">{t("Administrateur")}</option>

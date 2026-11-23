@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import axios from "axios";
-import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
+import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { Search } from "lucide-react";
 import api from "@/services/api";
 import { notify } from "@/services/alerts";
@@ -8,6 +8,7 @@ import PaginationControls from "@/components/ui/PaginationControls";
 import PageStatistics, { type PageStatistic } from "@/components/ui/PageStatistics";
 import { extractApiPage } from "@/services/pagination";
 import "./ResourcePage.css";
+import "./ReportFilters.css";
 import { localeForLanguage, useLanguage } from "@/i18n/LanguageProvider";
 
 export type ResourcePageMode = "list" | "create" | "detail" | "edit";
@@ -20,12 +21,23 @@ interface ResourcePageProps {
   collectionKey?: string;
   exportUrl?: string;
   createPermission?: string;
+  readOnly?: boolean;
 }
 
 type ResourceRecord = Record<string, unknown> & { id?: number | string };
 
 const hiddenFields = new Set(["password", "password_confirmation", "remember_token", "token"]);
 const tableFieldsByPath: Record<string, string[]> = {
+  "/rapports/recettes": ["contribuable", "taxe", "periode_debut", "echeance", "montant_du", "statut", "created_at"],
+  "/rapports/etat-recettes": ["libelle", "nature", "budget_previsionnel", "recettes_encaissees", "created_at"],
+  "/rapports/taxes": ["code", "libelle", "nature", "montant_fixe", "budget_previsionnel", "recettes_encaissees", "created_at"],
+  "/rapports/contribuables": ["reference", "nom", "categorie", "zone", "statut", "created_at"],
+  "/rapports/retards": ["contribuable", "taxe", "echeance", "montant_du", "statut", "created_at"],
+  "/rapports/controles": ["date", "agent", "contribuable", "statut", "observation", "created_at"],
+  "/rapports/zones": ["zone", "contribuables", "created_at"],
+  "/rapports/agents": ["agent", "email", "actif", "nombre_controles", "created_at"],
+  "/rapports/paiements": ["date", "contribuable", "taxe", "montant", "statut", "numero_recu"],
+  "/rapports/audit": ["date", "acteur", "action", "description"],
   "/users": ["id", "nom", "prenom", "email", "role", "is_active"],
   "/roles": ["id", "nom", "name", "description"],
   "/contribuable": ["id", "reference", "raison_sociale", "nom", "telephone", "statut"],
@@ -42,8 +54,7 @@ const tableFieldsByPath: Record<string, string[]> = {
   "/marches": ["id", "code", "nom", "zone", "statut"],
   "/emplacements": ["id", "code", "nom", "zone", "marche", "statut"],
   "/controles": ["id", "agent", "contribuable", "qr_code", "statut", "effectue_at", "observation"],
-  "/rapports/controles": ["id", "agent", "contribuable", "qr_code", "statut", "effectue_at", "observation"],
-  "/audit": ["id", "user", "action", "created_at"],
+  "/audit": ["id", "action", "description", "created_at"],
   "/qr": ["id", "contribuable_id", "code", "is_active", "genere_at", "desactive_at"],
   "/permissions": ["id", "name", "display_name", "description"],
   "/recus": ["id", "numero", "reference", "paiement", "montant", "created_at"],
@@ -58,6 +69,15 @@ const fallbackTableFields = [
   "statut",
   "is_active",
 ];
+
+function dateInputValue(): string {
+  const date = new Date();
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+}
 
 const fieldLabels: Record<string, string> = {
   created_at: "Créé le",
@@ -82,6 +102,8 @@ const fieldLabels: Record<string, string> = {
   mode_paiement: "Mode de paiement",
   date_controle: "Date du contrôle",
   effectue_at: "Date du contrôle",
+  date: "Date",
+  echeance: "Échéance",
   description: "Description",
   montant: "Montant",
   montant_du: "Montant dû",
@@ -92,6 +114,9 @@ const fieldLabels: Record<string, string> = {
   date_echeance: "Date d’échéance",
   zone_id: "Zone",
   periodicite_id: "Périodicité",
+  budget_previsionnel: "Budget prévisionnel",
+  recettes_encaissees: "Recettes encaissées",
+  nature: "Nature",
 };
 
 const controlStatusLabels: Record<string, string> = {
@@ -134,7 +159,7 @@ function formatEntryValue(
 
   if (
     typeof value === "string" &&
-    (key.endsWith("_at") || key.startsWith("date_"))
+    (key === "date" || key === "echeance" || key.endsWith("_at") || key.startsWith("date_"))
   ) {
     const date = new Date(value);
     if (!Number.isNaN(date.getTime())) {
@@ -194,15 +219,16 @@ function resourceStatistics(records: ResourceRecord[], language: "mg" | "fr"): P
     }
   }
 
-  const amountKey = ["montant", "montant_du", "montant_paye", "montant_exonere"]
-    .find((key) => records.some((item) => item[key] !== null && item[key] !== undefined && item[key] !== ""));
-  if (amountKey) {
+  const amountKeys = ["recettes_encaissees", "budget_previsionnel", "montant", "montant_du", "montant_paye", "montant_exonere"]
+    .filter((key) => records.some((item) => item[key] !== null && item[key] !== undefined && item[key] !== ""))
+    .slice(0, 2);
+  for (const amountKey of amountKeys) {
     const amount = records.reduce((total, item) => {
       const value = Number(item[amountKey]);
       return Number.isFinite(value) ? total + value : total;
     }, 0);
     statistics.push({
-      label: "Montant cumulé",
+      label: `${formatLabel(amountKey)} — total`,
       value: `${new Intl.NumberFormat(localeForLanguage(language)).format(amount)} Ar`,
     });
   }
@@ -219,6 +245,72 @@ function extractRecord(data: unknown): ResourceRecord | null {
   return (record ?? response) as ResourceRecord;
 }
 
+type ReportPeriod = "all" | "day" | "month" | "year";
+
+function ReportFilters({
+  searchParams,
+  t,
+  onGenerate,
+}: {
+  searchParams: URLSearchParams;
+  t: (message: string) => string;
+  onGenerate: (period: ReportPeriod, date: string) => void;
+}) {
+  const month = searchParams.get("month");
+  const year = searchParams.get("year");
+  const period = searchParams.get("period");
+  const [selectedPeriod, setSelectedPeriod] = useState<ReportPeriod>(() =>
+    period === "day" || period === "month" || period === "year"
+      ? period
+      : month
+        ? "month"
+        : "all",
+  );
+  const [selectedDate, setSelectedDate] = useState(
+    () => searchParams.get("date") ??
+      (month && year ? `${year}-${month.padStart(2, "0")}-01` : dateInputValue()),
+  );
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    onGenerate(selectedPeriod, selectedDate);
+  };
+
+  return (
+    <form className="report-filters" onSubmit={submit}>
+      <label>
+        <span>{t("Période")}</span>
+        <select
+          value={selectedPeriod}
+          onChange={(event) => {
+            const value = event.target.value;
+            if (value === "all" || value === "day" || value === "month" || value === "year") {
+              setSelectedPeriod(value);
+            }
+          }}
+        >
+          <option value="all">{t("Toutes les périodes")}</option>
+          <option value="day">{t("Journalière")}</option>
+          <option value="month">{t("Mensuelle")}</option>
+          <option value="year">{t("Annuelle")}</option>
+        </select>
+      </label>
+      <label>
+        <span>{t("Date de référence")}</span>
+        <input
+          type="date"
+          value={selectedDate}
+          disabled={selectedPeriod === "all"}
+          onChange={(event) => setSelectedDate(event.target.value)}
+        />
+      </label>
+      <button className="btn-primary" type="submit">
+        {t("Générer le rapport")}
+      </button>
+    </form>
+  );
+}
+
 export default function ResourcePage({
   title,
   endpoint,
@@ -227,21 +319,36 @@ export default function ResourcePage({
   collectionKey,
   exportUrl,
   createPermission,
+  readOnly = false,
 }: ResourcePageProps) {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { id } = useParams<{ id: string }>();
   const outletContext = useOutletContext<{ permissions?: string[] }>();
-  const canCreate =
+  const canCreate = !readOnly && (
     !createPermission ||
-    outletContext?.permissions?.includes(createPermission) === true;
+    outletContext?.permissions?.includes(createPermission) === true
+  );
   const [records, setRecords] = useState<ResourceRecord[]>([]);
   const [record, setRecord] = useState<ResourceRecord | null>(null);
   const [formValue, setFormValue] = useState("{}");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [hasMorePages, setHasMorePages] = useState(false);
-  const requestKey = `${mode}:${endpoint ?? "none"}:${id ?? ""}:${mode === "list" ? page : ""}`;
+  const reportMonth = endpoint?.startsWith("/api/reports") ? searchParams.get("month") : null;
+  const reportYear = endpoint?.startsWith("/api/reports") ? searchParams.get("year") : null;
+  const isReport = endpoint?.startsWith("/api/reports/") === true;
+  const [generation, setGeneration] = useState(0);
+  const reportPeriod = isReport ? searchParams.get("period") : null;
+  const reportDate = isReport ? searchParams.get("date") : null;
+  const apiFilters = useMemo(
+    () => reportPeriod && reportDate
+      ? { period: reportPeriod, date: reportDate }
+      : { ...(reportMonth ? { month: reportMonth } : {}), ...(reportYear ? { year: reportYear } : {}) },
+    [reportDate, reportMonth, reportPeriod, reportYear],
+  );
+  const requestKey = `${mode}:${endpoint ?? "none"}:${id ?? ""}:${mode === "list" ? `${page}:${JSON.stringify(apiFilters)}:${generation}` : ""}`;
   const [loadedRequestKey, setLoadedRequestKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -259,7 +366,12 @@ export default function ResourcePage({
     const url = mode === "list" ? endpoint : `${endpoint}/${encodeURIComponent(id!)}`;
 
     api
-      .get(url, mode === "list" ? { params: { page } } : undefined)
+      .get(
+        url,
+        mode === "list"
+            ? { params: { page, ...apiFilters } }
+          : undefined,
+      )
       .then((response) => {
         if (!active) return;
         if (mode === "list") {
@@ -289,7 +401,7 @@ export default function ResourcePage({
     return () => {
       active = false;
     };
-  }, [collectionKey, endpoint, id, mode, page, requestKey, t, title]);
+  }, [apiFilters, collectionKey, endpoint, id, mode, page, requestKey, t, title]);
 
   if ((mode === "detail" || mode === "edit") && !id) {
     return (
@@ -360,7 +472,10 @@ export default function ResourcePage({
     setExporting(true);
     setError(null);
     try {
-      const response = await api.get(exportUrl, { responseType: "blob" });
+      const response = await api.get(exportUrl, {
+        responseType: "blob",
+        params: apiFilters,
+      });
       const url = URL.createObjectURL(response.data);
       const link = document.createElement("a");
       link.href = url;
@@ -388,6 +503,19 @@ export default function ResourcePage({
     }
   };
 
+  const generateReport = (period: ReportPeriod, date: string) => {
+    const params = new URLSearchParams();
+
+    if (period !== "all") {
+      params.set("period", period);
+      params.set("date", date);
+    }
+
+    setError(null);
+    setGeneration((current) => current + 1);
+    navigate({ pathname: basePath, search: params.toString() });
+  };
+
   const filteredRecords = records.filter((item) =>
     JSON.stringify(visibleEntries(item)).toLocaleLowerCase("fr").includes(search.trim().toLocaleLowerCase("fr")),
   );
@@ -398,7 +526,7 @@ export default function ResourcePage({
         <div>
           <h2>{mode === "create" ? `${t("Créer")} : ${t(title)}` : t(title)}</h2>
         </div>
-        {mode === "list" && endpoint && canCreate && (
+        {mode === "list" && endpoint && canCreate && !isReport && (
           <Link className="btn-primary" to={`${basePath}/create`}>
             
             {t("Ajouter")}
@@ -414,7 +542,7 @@ export default function ResourcePage({
             {exporting ? t("Export...") : t("Exporter CSV")}
           </button>
         )}
-        {(mode === "detail" || mode === "edit") && id && (
+        {(mode === "detail" || mode === "edit") && id && !readOnly && (
           <Link
             className="btn-secondary"
             to={
@@ -427,6 +555,15 @@ export default function ResourcePage({
           </Link>
         )}
       </header>
+
+      {isReport && mode === "list" && (
+        <ReportFilters
+          key={searchParams.toString()}
+          searchParams={searchParams}
+          t={t}
+          onGenerate={generateReport}
+        />
+      )}
 
       {!endpoint ? (
         <p role="status">
@@ -486,7 +623,7 @@ export default function ResourcePage({
                         <td key={key}>{formatEntryValue(key, value, t, language)}</td>
                       ))}
                       <td>
-                        {item.id != null && (
+                        {!isReport && item.id != null && (
                           <Link className="resource-detail-link" to={`${basePath}/${item.id}`}>
                             
                             {t("Voir le détail")}

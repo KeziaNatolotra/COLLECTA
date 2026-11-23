@@ -39,6 +39,10 @@ interface Situation {
     activite?: string | null;
     raison_sociale?: string | null;
     type?: string | null;
+    zone?: string | null;
+    fokontany?: string | null;
+    marche?: string | null;
+    emplacement?: string | null;
   };
   taxes?: Obligation[];
   obligations?: Obligation[];
@@ -307,6 +311,35 @@ export default function FicheScreen() {
           {data.contribuable.reference} · {data.contribuable.activite ?? data.contribuable.type ?? '-'}
         </ThemedText>
 
+        {(data.contribuable.zone ||
+          data.contribuable.fokontany ||
+          data.contribuable.marche ||
+          data.contribuable.emplacement) && (
+          <View style={styles.locationCard}>
+            <Text style={styles.locationTitle}>{t('Localisation')}</Text>
+            {data.contribuable.zone && (
+              <Text style={styles.locationText}>
+                {t('Zone')} : {data.contribuable.zone}
+              </Text>
+            )}
+            {data.contribuable.fokontany && (
+              <Text style={styles.locationText}>
+                {t('Fokontany')} : {data.contribuable.fokontany}
+              </Text>
+            )}
+            {data.contribuable.marche && (
+              <Text style={styles.locationText}>
+                {t('Marché')} : {data.contribuable.marche}
+              </Text>
+            )}
+            {data.contribuable.emplacement && (
+              <Text style={styles.locationText}>
+                {t('Emplacement')} : {data.contribuable.emplacement}
+              </Text>
+            )}
+          </View>
+        )}
+
         {aPayer > 0 && (
           <Pressable
             style={[styles.summary, { backgroundColor: JAUNE }]}
@@ -397,6 +430,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   offlineText: { color: '#92400E', flex: 1, textAlign: 'center' },
+  locationCard: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 12,
+    marginBottom: 8,
+    gap: 4,
+  },
+  locationTitle: { fontWeight: '700', marginBottom: 2 },
+  locationText: { color: GRIS, fontSize: 13 },
   summary: {
     marginTop: 16,
     marginBottom: 12,

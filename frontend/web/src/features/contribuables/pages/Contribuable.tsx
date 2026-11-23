@@ -934,7 +934,7 @@ export default function Contribuable() {
                 >
                   <Plus size={16} aria-hidden="true" />
                   
-                  {t("Ajouter")}
+                  {t("Ajouter un contribuable")}
                 </button>
               )}
               {canCreateContribuableType && (
@@ -946,7 +946,7 @@ export default function Contribuable() {
                 >
                   <Plus size={16} aria-hidden="true" />
                   
-                  {t("Ajouter un type")}
+                  {t("Ajouter un type de contribuable")}
                 </button>
               )}
               {canViewContribuableTypes && (
@@ -958,7 +958,7 @@ export default function Contribuable() {
                 >
                   <List size={16} aria-hidden="true" />
                   
-                  {t("Voir la liste")}
+                  {t("Voir la liste des types de contribuables")}
                 </button>
               )}
             </div>

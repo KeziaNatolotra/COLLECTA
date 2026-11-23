@@ -26,8 +26,6 @@ function EditUserForm({
         nom: user.nom,
         prenom: user.prenom,
         email: user.email,
-        password: "",
-        password_confirmation: "",
         role: user.role,
     });
 
@@ -40,8 +38,6 @@ function EditUserForm({
             nom: user.nom,
             prenom: user.prenom,
             email: user.email,
-            password: "",
-            password_confirmation: "",
             role: user.role,
         });
 
@@ -64,25 +60,6 @@ function EditUserForm({
         setMessage("");
         setError("");
 
-        // Vérifier les mots de passe uniquement
-        // si un nouveau mot de passe est renseigné.
-        if (formData.password === "") {
-            setError(t("Le nouveau mot de passe est obligatoire."));
-            return;
-        }
-        
-        if (formData.password_confirmation === "") {
-            setError(t("La confirmation du mot de passe est obligatoire."));
-            return;
-        }
-        
-        if (
-            formData.password !==
-            formData.password_confirmation
-        ) {
-            setError(t("Les mots de passe ne correspondent pas."));
-            return;
-        }
         setLoading(true);
 
         try {
@@ -92,22 +69,12 @@ function EditUserForm({
                 prenom: string;
                 email: string;
                 role: string;
-                password?: string;
-                password_confirmation?: string;
             } = {
                 nom: formData.nom,
                 prenom: formData.prenom,
                 email: formData.email,
                 role: formData.role,
             };
-
-            // Envoyer le mot de passe seulement
-            // s'il doit réellement être modifié.
-            if (formData.password !== "") {
-                data.password = formData.password;
-                data.password_confirmation =
-                    formData.password_confirmation;
-            }
 
             const response = await api.put(
                 `/api/users/${user.id}`,
@@ -194,34 +161,6 @@ function EditUserForm({
                         onChange={handleChange}
                         required
                     />
-                </div>
-
-                <div>
-                    <label>{t("Nouveau mot de passe")}</label>
-
-                    <input
-                        type="password"
-                        name="password"
-                        value={formData.password}
-                        onChange={handleChange}
-                        placeholder={t("Saisir le nouveau mot de passe")}
-                        required
-                    />
-                </div>
-
-                <div>
-                    <label>
-                        {t("Confirmation du mot de passe")}
-                    </label>
-
-                    <input
-                            type="password"
-                            name="password_confirmation"
-                            value={formData.password_confirmation}
-                            onChange={handleChange}
-                            placeholder={t("Confirmer le nouveau mot de passe")}
-                            required
-                        />
                 </div>
 
                 <div>

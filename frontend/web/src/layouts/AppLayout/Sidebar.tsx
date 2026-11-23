@@ -71,6 +71,14 @@ const menuItems: MenuItem[] = [
     icon: Users,
   },
   {
+    key: "password-reset-requests",
+    label: "Demandes de réinitialisation",
+    path: "/password-reset-requests",
+    section: "Administration",
+    permission: "users.view",
+    icon: KeyRound,
+  },
+  {
     key: "roles",
     label: "Rôles",
     path: "/roles",
@@ -176,7 +184,7 @@ const menuItems: MenuItem[] = [
   },
   {
     key: "rapports",
-    label: "Rapports & exports",
+    label: "Rapports",
     path: "/rapports",
     section: "Suivi",
     permission: "rapports.view",
@@ -261,6 +269,8 @@ function Sidebar({
     if (path.startsWith("/contribuables-types")) return "contribuable-types";
 
     if (path.startsWith("/users")) return "users";
+
+    if (path.startsWith("/password-reset-requests")) return "password-reset-requests";
 
     if (path.startsWith("/roles")) return "roles";
 

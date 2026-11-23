@@ -107,7 +107,7 @@ type MockResponse = {
 };
 
 const operators = [
-  { value: "orange_money", name: "Orange Money", logo: "/images/payment-operators/orange-money.jpg", color: "orange" },
+  { value: "orange_money", name: "Orange Money", logo: "/images/payment-operators/orange-money.png", color: "orange" },
   { value: "mvola", name: "MVola", logo: "/images/payment-operators/mvola.png", color: "green" },
   { value: "airtel_money", name: "Airtel Money", logo: "/images/payment-operators/airtel-money.png", color: "red" },
 ];

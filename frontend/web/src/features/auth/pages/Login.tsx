@@ -7,7 +7,8 @@ import {
   Mail,
   ShieldCheck,
 } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import Modal from "@/components/ui/Modal";
 import api from "@/services/api";
 import { notify } from "@/services/alerts";
 import "./Login.css";
@@ -74,6 +75,11 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotSubmitting, setForgotSubmitting] = useState(false);
+  const [forgotMessage, setForgotMessage] = useState("");
+  const [forgotError, setForgotError] = useState("");
 
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -114,6 +120,58 @@ export default function Login() {
     }
   };
 
+  const openForgotModal = () => {
+    setForgotEmail(email.trim());
+    setForgotMessage("");
+    setForgotError("");
+    setForgotOpen(true);
+  };
+
+  const closeForgotModal = () => {
+    setForgotOpen(false);
+    setForgotMessage("");
+    setForgotError("");
+  };
+
+  const handleForgotPassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (forgotSubmitting) return;
+
+    setForgotSubmitting(true);
+    setForgotError("");
+
+    try {
+      await api.post("/api/forgot-password", { email: forgotEmail.trim() });
+      setForgotMessage(
+        t("Si le compte existe, la demande a été transmise à l’administrateur pour validation."),
+      );
+    } catch (error: unknown) {
+      const responseData: unknown = axios.isAxiosError(error)
+        ? error.response?.data
+        : null;
+      const payload =
+        responseData && typeof responseData === "object"
+          ? (responseData as Record<string, unknown>)
+          : null;
+      const validationErrors = payload?.errors;
+      const firstValidationError =
+        validationErrors && typeof validationErrors === "object"
+          ? Object.values(validationErrors)[0]
+          : null;
+
+      setForgotError(
+        Array.isArray(firstValidationError) &&
+          typeof firstValidationError[0] === "string"
+          ? firstValidationError[0]
+          : typeof payload?.message === "string"
+            ? payload.message
+            : t("La demande n'a pas pu être traitée."),
+      );
+    } finally {
+      setForgotSubmitting(false);
+    }
+  };
+
   return (
     <main className="login-page">
       <div className="login-layout">
@@ -141,7 +199,13 @@ export default function Login() {
 
               <div className="login-password-label">
                 <label htmlFor="login-password">{t("Mot de passe")}</label>
-                <Link to="/forgot-password">{t("Mot de passe oublié ?")}</Link>
+                <button
+                  type="button"
+                  className="login-forgot-trigger"
+                  onClick={openForgotModal}
+                >
+                  {t("Mot de passe oublié ?")}
+                </button>
               </div>
               <div className="login-input-wrap">
                 <LockKeyhole size={17} aria-hidden="true" />
@@ -181,6 +245,54 @@ export default function Login() {
           </div>
         </section>
       </div>
+
+      <Modal
+        open={forgotOpen}
+        title="Mot de passe oublié ?"
+        className="login-forgot-modal"
+        onClose={closeForgotModal}
+      >
+        <p className="login-forgot-description">
+          {t("Votre demande sera envoyée à l’administrateur. Après approbation, un lien de réinitialisation vous sera envoyé.")}
+        </p>
+        {forgotMessage ? (
+          <div className="login-forgot-success" role="status">
+            {forgotMessage}
+          </div>
+        ) : (
+          <form className="login-form login-forgot-form" onSubmit={handleForgotPassword}>
+            <label htmlFor="forgot-password-email">{t("Adresse e-mail")}</label>
+            <div className="login-input-wrap">
+              <Mail size={17} aria-hidden="true" />
+              <input
+                id="forgot-password-email"
+                type="email"
+                placeholder={t("nom@commune.mg")}
+                value={forgotEmail}
+                onChange={(event) => setForgotEmail(event.target.value)}
+                autoComplete="email"
+                autoFocus
+                required
+              />
+            </div>
+            {forgotError && (
+              <p className="login-forgot-error" role="alert">
+                {forgotError}
+              </p>
+            )}
+            <button
+              className="login-submit"
+              type="submit"
+              disabled={forgotSubmitting}
+              aria-busy={forgotSubmitting}
+            >
+              {forgotSubmitting
+                ? t("Veuillez patienter...")
+                : t("Envoyer la demande")}
+            </button>
+          </form>
+        )}
+      </Modal>
     </main>
   );
 }

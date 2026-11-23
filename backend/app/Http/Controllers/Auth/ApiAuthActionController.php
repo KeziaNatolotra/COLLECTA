@@ -3,13 +3,18 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\PasswordResetRequest;
 use App\Models\User;
+use App\Notifications\PasswordResetRequestAdminNotification;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
@@ -23,10 +28,53 @@ class ApiAuthActionController extends Controller
             'email' => ['required', 'email'],
         ]);
 
-        Password::sendResetLink($validated);
+        $user = User::query()->where('email', $validated['email'])->first();
+
+        if ($user) {
+            $passwordResetRequest = DB::transaction(function () use ($user): PasswordResetRequest {
+                $lockedUser = User::query()
+                    ->lockForUpdate()
+                    ->findOrFail($user->getKey());
+
+                $pendingRequest = PasswordResetRequest::query()
+                    ->where('user_id', $lockedUser->getKey())
+                    ->where('status', 'pending')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($pendingRequest) {
+                    $pendingRequest->forceFill([
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ])->save();
+
+                    return $pendingRequest;
+                }
+
+                return PasswordResetRequest::query()->create([
+                    'user_id' => $lockedUser->getKey(),
+                ]);
+            });
+
+            $administrators = User::query()
+                ->where('role', 'administrateur')
+                ->where('is_active', true)
+                ->get();
+
+            if ($administrators->isEmpty()) {
+                Log::warning('A password reset request has no active administrator recipient.', [
+                    'password_reset_request_id' => $passwordResetRequest->id,
+                ]);
+            } else {
+                Notification::send(
+                    $administrators,
+                    new PasswordResetRequestAdminNotification($passwordResetRequest->load('user')),
+                );
+            }
+        }
 
         return response()->json([
-            'message' => __('Si le compte existe, un lien de réinitialisation sera envoyé.'),
+            'message' => __('Si le compte existe, la demande a été transmise à l’administrateur pour validation.'),
         ]);
     }
 
@@ -37,6 +85,21 @@ class ApiAuthActionController extends Controller
             'email' => ['required', 'email'],
             'password' => ['required', 'confirmed', PasswordRule::defaults()],
         ]);
+
+        $user = User::query()->where('email', $validated['email'])->first();
+        $latestRequestStatus = $user
+            ? PasswordResetRequest::query()
+                ->where('user_id', $user->getKey())
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->value('status')
+            : null;
+
+        if ($latestRequestStatus !== 'approved') {
+            throw ValidationException::withMessages([
+                'email' => [__('passwords.token')],
+            ]);
+        }
 
         $status = Password::reset(
             $validated,

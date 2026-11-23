@@ -1,6 +1,9 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '@/api';
 import { sauvegarderFiche } from '@/offline/fiches';
+import {
+  enregistrerValeurLocale,
+  lireValeurLocale,
+} from '@/offline/storage';
 
 const CLE = '@COLLECTA/donnees_hors_ligne';
 
@@ -115,12 +118,12 @@ export async function telechargerDonneesHorsLigne(): Promise<number> {
   for (const c of d.contribuables) {
     if (c.code) await sauvegarderFiche(c.code, c.fiche);
   }
-  await AsyncStorage.setItem(CLE, JSON.stringify(d));
+  await enregistrerValeurLocale(CLE, JSON.stringify(d));
   return d.contribuables.length;
 }
 
 export async function lireDonneesHorsLigne(): Promise<DonneesHorsLigne | null> {
-  const t = await AsyncStorage.getItem(CLE);
+  const t = await lireValeurLocale(CLE);
   if (!t) return null;
   try {
     return JSON.parse(t);

@@ -117,6 +117,9 @@ class QrCodeController extends Controller
                     ])
                     ->orderBy('date_echeance'),
                 'contribuableType:id,nom',
+                'zone:id,nom',
+                'fokontany:id,nom',
+                'marche:id,nom',
             ])
             ->firstOrFail();
 
@@ -139,6 +142,10 @@ class QrCodeController extends Controller
                 'activite' => $contribuable->activite,
                 'raison_sociale' => $contribuable->raison_sociale,
                 'type' => $contribuable->contribuableType?->nom,
+                'zone' => $contribuable->zone?->nom,
+                'fokontany' => $contribuable->fokontany?->nom,
+                'marche' => $contribuable->marche?->nom,
+                'emplacement' => $contribuable->emplacement,
             ],
             'taxes' => ($contribuable->user?->obligations ?? collect())
                 ->map(fn (Obligation $obligation): array => [

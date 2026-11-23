@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { DeviceEventEmitter } from 'react-native';
 import {
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -63,6 +64,12 @@ interface Situation {
   obligations?: Obligation[];
   derniers_paiements?: Paiement[];
 }
+
+const LOGOS_OPERATEURS = {
+  mvola: require('../../../assets/images/mvola.png'),
+  orange_money: require('../../../assets/images/orange-money.png'),
+  airtel_money: require('../../../assets/images/airtel-money.png'),
+};
 
 const formatAr = (n: number, locale: string) => `${n.toLocaleString(locale)} Ar`;
 const formatJour = (s: string | null | undefined, locale: string) => {
@@ -516,18 +523,33 @@ function PaiementQrScreen() {
                   {(['mvola', 'orange_money', 'airtel_money'] as const).map((op) => (
                     <Pressable
                       key={op}
-                      style={[styles.choixPetit, operateur === op && styles.choixActif]}
+                      accessibilityRole="radio"
+                      accessibilityLabel={
+                        op === 'mvola' ? 'MVola' : op === 'orange_money' ? 'Orange Money' : 'Airtel Money'
+                      }
+                      accessibilityState={{ selected: operateur === op }}
+                      style={[
+                        styles.choixPetit,
+                        operateur === op && styles.choixOperateurActif,
+                      ]}
                       onPress={() => setOperateur(op)}
                     >
+                      <Image
+                        source={LOGOS_OPERATEURS[op]}
+                        style={styles.logoOperateur}
+                        resizeMode="contain"
+                      />
                       <Text
                         style={
-                          operateur === op ? styles.choixTexteActif : styles.choixTexte
+                          operateur === op
+                            ? styles.choixOperateurTexteActif
+                            : styles.choixOperateurTexte
                         }
                       >
                         {op === 'mvola'
                           ? 'MVola'
                           : op === 'orange_money'
-                          ? 'Orange'
+                          ? 'Orange Money'
                           : 'Airtel'}
                       </Text>
                     </Pressable>
@@ -628,12 +650,21 @@ const styles = StyleSheet.create({
   },
   choixPetit: {
     flex: 1,
-    padding: 10,
+    minWidth: 0,
+    height: 96,
+    padding: 6,
     borderRadius: 8,
     borderWidth: 1.5,
     borderColor: '#CBD5E1',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: '#fff',
   },
+  choixOperateurActif: { backgroundColor: '#EFF6FF', borderColor: '#1D4ED8' },
+  logoOperateur: { width: '100%', height: 62 },
+  choixOperateurTexte: { fontSize: 11, fontWeight: '600', color: '#334155' },
+  choixOperateurTexteActif: { fontSize: 11, fontWeight: '700', color: '#1D4ED8' },
   choixActif: { backgroundColor: '#1D4ED8', borderColor: '#1D4ED8' },
   choixTexte: { fontWeight: '600', color: '#334155' },
   choixTexteActif: { fontWeight: '600', color: '#fff' },

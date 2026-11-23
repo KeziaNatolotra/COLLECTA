@@ -1,5 +1,8 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { OperationHorsLigne } from '@/offline/queue';
+import {
+  enregistrerValeurLocale,
+  lireValeurLocale,
+} from '@/offline/storage';
 
 const HISTORY_KEY = '@COLLECTA/operations_synchronisees';
 
@@ -12,7 +15,7 @@ export type OperationSynchronisee = Omit<
 };
 
 export async function lireHistoriqueSynchronise(): Promise<OperationSynchronisee[]> {
-  const contenu = await AsyncStorage.getItem(HISTORY_KEY);
+  const contenu = await lireValeurLocale(HISTORY_KEY);
   if (!contenu) return [];
 
   try {
@@ -39,7 +42,7 @@ export async function ajouterHistoriqueSynchronise(
     synchronise_at: new Date().toISOString(),
   };
 
-  await AsyncStorage.setItem(
+  await enregistrerValeurLocale(
     HISTORY_KEY,
     JSON.stringify([operationSynchronisee, ...historique])
   );

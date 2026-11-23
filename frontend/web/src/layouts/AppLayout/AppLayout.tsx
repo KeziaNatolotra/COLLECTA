@@ -272,7 +272,7 @@ function AppLayout() {
     }
 
     if (path.startsWith("/rapports")) {
-      return t("Rapports & exports");
+      return t("Rapports");
     }
 
     if (path.startsWith("/audit")) {

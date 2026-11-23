@@ -1,7 +1,10 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -29,6 +32,8 @@ export default function ControlesScreen() {
     });
   }, [t]);
   const [enCours, setEnCours] = useState(false);
+  const scrollViewRef = useRef<ScrollView>(null);
+  const observationFocused = useRef(false);
   const { contribuableId, code, nom, reference } = useLocalSearchParams<{
     contribuableId: string;
     code: string;
@@ -40,6 +45,18 @@ export default function ControlesScreen() {
     'conforme' | 'paiement_a_effectuer' | 'retard' | 'non_identifie' | 'anomalie'
   >('conforme');
   const [observation, setObservation] = useState('');
+
+  useEffect(() => {
+    const subscription = Keyboard.addListener('keyboardDidShow', () => {
+      if (observationFocused.current) {
+        requestAnimationFrame(() => {
+          scrollViewRef.current?.scrollToEnd({ animated: true });
+        });
+      }
+    });
+
+    return () => subscription.remove();
+  }, []);
 
   const resultats: {
     valeur: 'conforme' | 'paiement_a_effectuer' | 'retard' | 'non_identifie' | 'anomalie';
@@ -126,67 +143,88 @@ export default function ControlesScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>{t('Enregistrer un contrôle')}</Text>
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        ref={scrollViewRef}
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+      >
+        <Text style={styles.title}>{t('Enregistrer un contrôle')}</Text>
 
-      <View style={styles.card}>
-        <Text style={styles.label}>{t('Contribuable')}</Text>
-        <Text style={styles.name}>{nom || t('Aucun nom')}</Text>
-        <Text style={styles.muted}>{t('Référence')} : {reference || '-'}</Text>
-        <Text style={styles.muted}>{t('Date/heure')} : {maintenant.toLocaleString(localeForLanguage(language))}</Text>
-        <Text style={styles.muted}>{t('Agent')} : {agent ? ((agent.prenom ?? '') + ' ' + agent.nom).trim() : '-'}</Text>
-        <Text style={styles.muted}>{t('Zone')} : {zone}</Text>
-      </View>
+        <View style={styles.card}>
+          <Text style={styles.label}>{t('Contribuable')}</Text>
+          <Text style={styles.name}>{nom || t('Aucun nom')}</Text>
+          <Text style={styles.muted}>{t('Référence')} : {reference || '-'}</Text>
+          <Text style={styles.muted}>
+            {t('Date/heure')} : {maintenant.toLocaleString(localeForLanguage(language))}
+          </Text>
+          <Text style={styles.muted}>
+            {t('Agent')} : {agent ? ((agent.prenom ?? '') + ' ' + agent.nom).trim() : '-'}
+          </Text>
+          <Text style={styles.muted}>{t('Zone')} : {zone}</Text>
+        </View>
 
-      <Text style={styles.label}>{t('Résultat du contrôle')}</Text>
+        <Text style={styles.label}>{t('Résultat du contrôle')}</Text>
 
-      {resultats.map((item) => (
-        <Pressable
-          key={item.valeur}
-          style={[
-            styles.option,
-            resultat === item.valeur && styles.optionSelected,
-          ]}
-          onPress={() => setResultat(item.valeur)}
-        >
-          <Text
+        {resultats.map((item) => (
+          <Pressable
+            key={item.valeur}
             style={[
-              styles.optionText,
-              resultat === item.valeur && styles.optionTextSelected,
+              styles.option,
+              resultat === item.valeur && styles.optionSelected,
             ]}
+            onPress={() => setResultat(item.valeur)}
           >
-            {resultat === item.valeur ? '● ' : '○ '}
-            {item.libelle}
+            <Text
+              style={[
+                styles.optionText,
+                resultat === item.valeur && styles.optionTextSelected,
+              ]}
+            >
+              {resultat === item.valeur ? '● ' : '○ '}
+              {item.libelle}
+            </Text>
+          </Pressable>
+        ))}
+
+        <Text style={styles.label}>{t('Observation (facultative)')}</Text>
+        <TextInput
+          style={styles.input}
+          value={observation}
+          onChangeText={setObservation}
+          placeholder={t('Ajouter une observation...')}
+          accessibilityLabel={t('Observation (facultative)')}
+          onFocus={() => {
+            observationFocused.current = true;
+          }}
+          onBlur={() => {
+            observationFocused.current = false;
+          }}
+          multiline
+          numberOfLines={4}
+          textAlignVertical="top"
+        />
+
+        <Pressable
+          style={styles.button}
+          onPress={enregistrer}
+          disabled={enCours}
+        >
+          <Text style={styles.buttonText}>
+            {t(enCours ? 'Enregistrement...' : 'Enregistrer le contrôle')}
           </Text>
         </Pressable>
-      ))}
-
-      <Text style={styles.label}>{t('Observation (facultative)')}</Text>
-      <TextInput
-        style={styles.input}
-        value={observation}
-        onChangeText={setObservation}
-        placeholder={t('Ajouter une observation...')}
-        accessibilityLabel={t('Observation (facultative)')}
-        multiline
-        numberOfLines={4}
-        textAlignVertical="top"
-      />
-
-      <Pressable
-  style={styles.button}
-  onPress={enregistrer}
-  disabled={enCours}
->
-        <Text style={styles.buttonText}>
-  {t(enCours ? 'Enregistrement...' : 'Enregistrer le contrôle')}
-</Text>
-      </Pressable>
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   container: {
     padding: 20,
     gap: 12,

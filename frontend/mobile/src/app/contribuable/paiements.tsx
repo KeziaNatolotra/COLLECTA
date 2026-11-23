@@ -18,8 +18,8 @@ import { localeForLanguage, useLanguage } from '@/i18n';
 
 const LOGOS_OPERATEURS = {
   mvola: require('../../../assets/images/mvola.png'),
-  orange_money: require('../../../assets/images/orangemoney.jpg'),
-  airtel_money: require('../../../assets/images/airtelmoney.png'),
+  orange_money: require('../../../assets/images/orange-money.png'),
+  airtel_money: require('../../../assets/images/airtel-money.png'),
 };
 
 type Obligation = {
@@ -624,10 +624,11 @@ const s = StyleSheet.create({
     color: '#0F172A',
   },
   note: { color: '#64748B', fontSize: 12, lineHeight: 18 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  row: { flexDirection: 'row', gap: 8, marginTop: 4 },
   chip: {
-    width: 92,
-    height: 48,
+    flex: 1,
+    minWidth: 0,
+    height: 96,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
@@ -637,7 +638,7 @@ const s = StyleSheet.create({
     backgroundColor: '#fff',
   },
   chipActive: { backgroundColor: '#EFF6FF', borderColor: '#1D4ED8' },
-  logoOperateur: { width: 78, height: 34 },
+  logoOperateur: { width: '100%', height: 78 },
   bouton: {
     backgroundColor: '#1D4ED8',
     borderRadius: 10,

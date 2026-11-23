@@ -72,7 +72,7 @@ export default function AuthActionPage({ action }: AuthActionPageProps) {
     try {
       if (action === "forgot") {
         await api.post("/api/forgot-password", { email });
-        setMessage(t("Si le compte existe, un lien de réinitialisation sera envoyé."));
+        setMessage(t("Si le compte existe, la demande a été transmise à l’administrateur pour validation."));
       } else if (action === "reset") {
         await api.post("/api/reset-password", {
           token,
@@ -111,9 +111,17 @@ export default function AuthActionPage({ action }: AuthActionPageProps) {
     }
   };
 
-  return (
-    <section>
-      <h1>{labels[action]}</h1>
+  const content = (
+    <>
+      <h1
+        id={
+          action === "reset" || action === "forgot"
+            ? "password-reset-title"
+            : undefined
+        }
+      >
+        {labels[action]}
+      </h1>
       {message && <p role="status">{message}</p>}
       {(error || verificationTarget.invalid) && (
         <p className="form-error" role="alert">
@@ -182,6 +190,23 @@ export default function AuthActionPage({ action }: AuthActionPageProps) {
         </button>
       </form>
       <p><Link to="/login">{t("Retour à la connexion")}</Link></p>
-    </section>
+    </>
   );
+
+  if (action === "reset" || action === "forgot") {
+    return (
+      <div className="auth-password-reset-backdrop">
+        <section
+          className="auth-password-reset-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="password-reset-title"
+        >
+          {content}
+        </section>
+      </div>
+    );
+  }
+
+  return <section>{content}</section>;
 }
