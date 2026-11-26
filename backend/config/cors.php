@@ -3,7 +3,10 @@
 return [
 
     'paths' => [
-        '*',
+        'api/*',
+        'sanctum/csrf-cookie',
+        'login',
+        'logout',
     ],
 
     'allowed_methods' => ['*'],
@@ -12,8 +15,7 @@ return [
         'http://localhost:5173',
         'http://localhost:8081',
         'http://127.0.0.1:8081',
-        'https://collecta-1.vercel.app
-,'
+        'https://collecta-1.vercel.app',
     ],
 
     'allowed_origins_patterns' => ['https://*.vercel.app'],
@@ -22,7 +24,7 @@ return [
 
     'exposed_headers' => [],
 
-    'max_age' => 0,
+    'max_age' => false,
 
     'supports_credentials' => true,
 
