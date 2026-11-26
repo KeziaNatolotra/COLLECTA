@@ -20,7 +20,6 @@ import {
     Loader2,
 } from "lucide-react";
 import api from "@/services/api";
-import "../pages/contribuableEdit.css";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
 interface AddcontribuablesFormProps {
