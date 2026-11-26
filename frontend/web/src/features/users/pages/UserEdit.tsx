@@ -20,8 +20,6 @@ function UserEdit() {
   const [nom, setNom] = useState("");
   const [prenom, setPrenom] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [passwordConfirmation, setPasswordConfirmation] = useState("");
   const [role, setRole] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -67,11 +65,6 @@ function UserEdit() {
     setError("");
     setSuccess("");
 
-    if (password && password !== passwordConfirmation) {
-      setError(t("Les mots de passe ne correspondent pas."));
-      return;
-    }
-
     setSaving(true);
     try {
       const data: Record<string, string | boolean> = {
@@ -81,11 +74,6 @@ function UserEdit() {
         role,
         is_active: isActive,
       };
-      if (password) {
-        data.password = password;
-        data.password_confirmation = passwordConfirmation;
-      }
-
       const response = await api.put(`/api/users/${id}`, data);
       setSuccess(response.data.message || t("Utilisateur modifié avec succès."));
       window.setTimeout(() => navigate("/users"), 800);
