@@ -85,12 +85,6 @@ class AffectationController extends Controller
         $requiredParameters = $isPercentageTax
             ? ['base_imposable']
             : ($isBracketTax ? [$taxe->base_calcul] : $calculationParameters);
-        $requiredParameters = array_map(
-            fn (?string $parameter): ?string => $parameter === 'jour_stand'
-                ? 'nombre_jours'
-                : $parameter,
-            $requiredParameters
-        );
         $profile = $hasSpecificContributor
             ? User::query()->with('contribuable')->findOrFail($validated['contribuable_id'])->contribuable
             : null;

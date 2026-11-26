@@ -72,7 +72,7 @@ class TaxeController extends Controller
             'tranches.*.minimum' => ['required', 'numeric', 'min:0'],
             'tranches.*.maximum' => ['nullable', 'numeric', 'min:0'],
             'tranches.*.montant' => ['required', 'numeric', 'min:0'],
-            'periodicite_id' => ['required', 'integer', 'exists:periodicites,id'],
+            'periodicite_id' => ['nullable', 'integer', 'exists:periodicites,id'],
             'n' => ['nullable', 'integer', 'min:1', 'max:3650'],
             'delai' => ['sometimes', 'integer', 'min:0', 'max:3650'],
             'delai_paiement_jours' => ['sometimes', 'integer', 'min:0', 'max:3650'],
@@ -101,13 +101,15 @@ class TaxeController extends Controller
             ]);
         }
 
-        $periodicite = Periodicite::query()->findOrFail($validated['periodicite_id']);
-        if ($periodicite->frequence === 'personnalisee' && empty($validated['n'])) {
+        $periodicite = isset($validated['periodicite_id'])
+            ? Periodicite::query()->findOrFail($validated['periodicite_id'])
+            : null;
+        if ($periodicite?->frequence === 'personnalisee' && empty($validated['n'])) {
             throw ValidationException::withMessages([
                 'n' => __('Le nombre de jours est obligatoire pour une périodicité personnalisée.'),
             ]);
         }
-        if ($periodicite->frequence !== 'personnalisee') {
+        if ($periodicite?->frequence !== 'personnalisee') {
             $validated['n'] = null;
         }
 
@@ -210,7 +212,6 @@ class TaxeController extends Controller
         $taxe = DB::transaction(function () use ($validated, $request, $code): Taxe {
             $taxe = Taxe::create($validated + [
                 'code' => 'CTL-TAX-TMP-'.Str::uuid(),
-                'date_debut' => today()->toDateString(),
                 'partiel' => false,
                 'is_active' => true,
             ]);

@@ -1,20 +1,21 @@
 Z<?php
 
-use App\Models\Role;
 use App\Models\Agent;
-use App\Models\Controle;
-use App\Models\User;
-use App\Models\Zone;
 use App\Models\Contribuable;
 use App\Models\ContribuableType;
+use App\Models\Controle;
 use App\Models\Fokontany;
 use App\Models\Marche;
 use App\Models\Obligation;
 use App\Models\Paiement;
 use App\Models\Periodicite;
 use App\Models\QrCode;
+use App\Models\Role;
 use App\Models\Taxe;
+use App\Models\User;
+use App\Models\Zone;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 function municipalUserWithPermissions(array $permissions, string $roleName = 'municipal-test-role'): User
 {
@@ -437,13 +438,14 @@ test('tax creation does not require period or contributor configuration', functi
             'montant_fixe' => 10000,
         ])
         ->assertCreated()
+        ->assertJsonPath('code', 'CTL-TAX-TAXE-SIMPLE-CREATE')
         ->assertJsonPath('libelle', 'He tra trano')
         ->assertJsonPath('periodicite_id', null)
         ->assertJsonPath('date_debut', null);
 
     $this->assertNotNull($response->json('created_at'));
     $this->assertDatabaseHas('taxes', [
-        'code' => 'TAXE-SIMPLE-CREATE',
+        'code' => 'CTL-TAX-TAXE-SIMPLE-CREATE',
         'periodicite_id' => null,
         'date_debut' => null,
     ]);
@@ -532,13 +534,13 @@ test('tax creation accepts multiple calculation parameters without introducing a
         ->assertJsonValidationErrors('tarif_unitaire');
 
     $this->postJson('/api/taxes', [
-            'code' => 'TAX-MULTI-PARAM-DUP',
-            'libelle' => 'Paramètres dupliqués',
-            'nature' => 'taxe',
-            'type_montant' => 'regle',
-            'parametres_calcul' => ['surface', 'surface'],
-            'tarif_unitaire' => 125,
-        ])
+        'code' => 'TAX-MULTI-PARAM-DUP',
+        'libelle' => 'Paramètres dupliqués',
+        'nature' => 'taxe',
+        'type_montant' => 'regle',
+        'parametres_calcul' => ['surface', 'surface'],
+        'tarif_unitaire' => 125,
+    ])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('parametres_calcul.1');
 });
@@ -1061,7 +1063,7 @@ test('mobile offline data includes assigned taxpayers with reports and payments 
         'statut' => 'pending',
     ]);
     Controle::create([
-        'client_operation_id' => (string) \Illuminate\Support\Str::uuid(),
+        'client_operation_id' => (string) Str::uuid(),
         'agent_id' => $agent->agent->id,
         'contribuable_id' => $taxpayer->id,
         'qr_code' => 'QR-MOBILE-IN',
